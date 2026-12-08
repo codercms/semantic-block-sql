@@ -2121,3 +2121,5 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 
 - [x] Share the expanded column-list VALUES boundary across INSERT and MERGE,
   preserve comment and blank boundaries, and bump the pending release to 0.8.0.
+
+- [x] Share VALUES boundary planning and verify paired INSERT/UPDATE and MERGE layouts.

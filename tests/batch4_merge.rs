@@ -4,6 +4,36 @@ use semblock::FormatOptions;
 use support::assert_sql_with as assert_format;
 
 #[test]
+fn standalone_and_merge_actions_share_expanded_lists() {
+    let merge = "MERGE INTO bins t\nUSING incoming s ON t.code = s.code\n\n";
+    let options = FormatOptions::default();
+    let values = "(\n    code,\n    quantity\n) VALUES (\n    s.code,\n    s.quantity\n);";
+    for prefix in [
+        "INSERT INTO bins ",
+        &format!("{merge}WHEN NOT MATCHED THEN INSERT "),
+    ] {
+        let source = values.replace(") VALUES", ")\nVALUES");
+        assert_format(
+            &format!("{prefix}{source}"),
+            &format!("{prefix}{values}"),
+            &options,
+        );
+    }
+    let set = "SET\n    quantity = s.quantity,\n    updated_at = NOW();";
+    for prefix in [
+        "UPDATE bins\n",
+        &format!("{merge}WHEN MATCHED THEN UPDATE "),
+    ] {
+        let source = set.replace("NOW()", "now()");
+        assert_format(
+            &format!("{prefix}{source}"),
+            &format!("{prefix}{set}"),
+            &options,
+        );
+    }
+}
+
+#[test]
 fn attaches_values_after_multiline_merge_insert_columns() {
     let prefix = "MERGE INTO bins t\nUSING incoming s ON t.code = s.code\n\nWHEN NOT MATCHED THEN INSERT (\n    code,\n    quantity\n)";
     for (input_gap, expected_gap, value_indent) in [

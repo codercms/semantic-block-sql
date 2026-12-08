@@ -167,16 +167,23 @@ pub(super) fn is_merge_list_open(merges: &[MergeBlock], open: usize) -> bool {
     })
 }
 
-fn values_attach_to_columns(
+/// Plan the shared column-list/VALUES boundary, returning whether VALUES is attached.
+fn plan_values_boundary(
     context: &PlanningContext<'_, '_>,
     target_open: Option<usize>,
     values: usize,
+    detached_indent: usize,
+    force_break: bool,
+    plan: &mut LayoutPlan,
 ) -> bool {
-    context.tokens[values].line_breaks_before < 2
-        && context
-            .lists
-            .iter()
-            .any(|list| Some(list.open) == target_open && list.expanded && list.close + 1 == values)
+    let attached = context.tokens[values].line_breaks_before < 2
+        && context.lists.iter().any(|list| {
+            Some(list.open) == target_open && list.expanded && list.close + 1 == values
+        });
+    if !attached {
+        plan_clause_boundaries(context, [values], detached_indent, force_break, plan);
+    }
+    attached
 }
 
 pub(super) fn plan_merge_statements(
@@ -219,15 +226,15 @@ pub(super) fn plan_merge_statements(
                     values_open,
                     ..
                 } => {
-                    let attach_values = values_attach_to_columns(context, target_open, values);
+                    let attach_values = plan_values_boundary(
+                        context,
+                        target_open,
+                        values,
+                        merge.span.base_depth + 1,
+                        true,
+                        plan,
+                    );
                     let indent = merge.span.base_depth + usize::from(!attach_values);
-                    if !attach_values {
-                        plan.break_before(
-                            values,
-                            tokens[values].line_breaks_before.clamp(1, 2),
-                            indent,
-                        );
-                    }
                     if let Some(close) = lists
                         .iter()
                         .find(|list| list.open == values_open)
@@ -353,12 +360,22 @@ pub(super) fn plan_insert_statements(
             InsertSource::DefaultValues { default, .. } => default,
             InsertSource::Query { start } => start,
         };
+        let values_authored = if let InsertSource::Values { keyword } = insert.source {
+            !plan_values_boundary(
+                context,
+                insert.target_open,
+                keyword,
+                insert.span.base_depth,
+                expanded,
+                plan,
+            ) && tokens[keyword].line_breaks_before > 0
+        } else {
+            false
+        };
         let authored = plan_clause_boundaries(
             context,
             [
-                (!(matches!(insert.source, InsertSource::Values { .. })
-                    && values_attach_to_columns(context, insert.target_open, source_start)))
-                .then_some(source_start),
+                (!matches!(insert.source, InsertSource::Values { .. })).then_some(source_start),
                 insert.on_conflict.map(|conflict| conflict.start),
                 insert.returning,
             ]
@@ -368,7 +385,7 @@ pub(super) fn plan_insert_statements(
             expanded,
             plan,
         );
-        if !expanded && !authored {
+        if !expanded && !authored && !values_authored {
             continue;
         }
 
