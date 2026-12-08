@@ -440,6 +440,9 @@ END
 ```
 
 A complete short `CASE` may remain inline.
+When a branch result has an expanded argument list, place the result on a
+continuation line below `THEN` or `ELSE` and indent the arguments relative to
+their call. Keep compact results inline when they fit.
 
 ### 13.3 CTEs
 

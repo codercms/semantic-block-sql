@@ -2115,3 +2115,5 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 - [x] Measure alias columns after an expanded VALUES wrapper from its closing
   parenthesis, preserving the existing compact alias regression fixture.
 - [ ] Run the full required suite in CI.
+
+- [x] Rebase expanded CASE results below their branch and verify THEN and ELSE with synthetic goldens.

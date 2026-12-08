@@ -414,8 +414,8 @@ pub(super) fn format(
             plan.rebase_indents(open + 1..close + 1, current, desired);
         }
     }
-    plan_case_result_boundaries(&tokens, &expression_ranges, options, &mut plan);
     plan_expression_comment_continuations(&tokens, &expression_ranges, &mut plan);
+    plan_case_result_boundaries(&context, &expression_ranges, &mut plan);
     plan_ctes(&tokens, depths, layout.with_blocks(), &mut plan);
 
     let terminal_semicolon = terminal_semicolon_plan(&tokens, options.semicolon_policy);
@@ -1422,11 +1422,12 @@ fn plan_booleans(
 }
 
 fn plan_case_result_boundaries(
-    tokens: &[SqlToken<'_>],
+    context: &PlanningContext<'_, '_>,
     expressions: &[ExpressionRange],
-    options: &FormatOptions,
     plan: &mut LayoutPlan,
 ) {
+    let tokens = context.tokens;
+    let options = context.options;
     for result in expressions
         .iter()
         .filter(|range| range.kind == ExpressionOwnerKind::CaseResult)
@@ -1438,6 +1439,22 @@ fn plan_case_result_boundaries(
             continue;
         }
         let indent = line_break.indent;
+        if let Some(current) = context
+            .lists
+            .iter()
+            .find(|list| {
+                list.expanded
+                    && result.start <= list.open
+                    && list.close < result.end
+                    && context.depths[list.open] == context.depths[result.start]
+            })
+            .and_then(|list| plan.before.get(&list.close))
+            .map(|closing_break| closing_break.indent)
+        {
+            plan.rebase_indents(result.start..result.end, current, indent + 1);
+            plan.break_before(result.start, 1, indent + 1);
+            continue;
+        }
         let line_end = plan
             .before
             .keys()
@@ -1460,6 +1477,7 @@ fn plan_expression_comment_continuations(
 ) {
     for expression in expressions {
         if expression.start > 0
+            && !plan.before.contains_key(&expression.start)
             && tokens[expression.start - 1].is_comment()
             && tokens[expression.start].line_breaks_before > 0
         {
