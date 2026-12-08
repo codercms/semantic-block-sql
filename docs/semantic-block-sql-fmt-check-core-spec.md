@@ -440,6 +440,9 @@ END
 ```
 
 A complete short `CASE` may remain inline.
+When a branch result has an expanded argument list, place the result on a
+continuation line below `THEN` or `ELSE` and indent the arguments relative to
+their call. Keep compact results inline when they fit.
 
 ### 13.3 CTEs
 
@@ -466,6 +469,9 @@ Preserve parentheses and operation precedence.
 - Short rows may remain inline.
 - Complex rows expand independently.
 - Adjacent rows may use different layouts.
+- In `INSERT INTO ... VALUES`, attach `VALUES` to the closing line of an
+  expanded target column list when no comment, blank line, or clause intervenes.
+  Keep the existing row layout after `VALUES`.
 
 ### 13.6 `ON CONFLICT`
 
@@ -491,6 +497,10 @@ Use the general compact-or-expanded rules. No extra layout model is required.
 - Separate `WHEN` branches with blank lines.
 - Keep the action on the `WHEN ... THEN` line.
 - Expand only the action arguments.
+- After an expanded `INSERT` column list, attach `VALUES` to the closing
+  parenthesis line and use the same indentation for both lists. Keep `VALUES`
+  on a continuation line if a comment, blank line, or `OVERRIDING` intervenes,
+  or if the column list is compact or absent.
 - Keep simple `USING ... ON` inline; expand after `ON` when complex.
 
 ### 13.10 DDL
@@ -509,7 +519,8 @@ Separate:
 - routine attributes;
 - body introducer.
 
-For `BEGIN ATOMIC`, indent body statements one level.
+For `BEGIN ATOMIC`, indent body statements one level relative to `BEGIN`
+and align `END` with `BEGIN`.
 
 For dollar-quoted PL/pgSQL, `DECLARE`, `BEGIN`, `EXCEPTION`, and `END` are at the body root; `AS $$` does not add an indentation level.
 

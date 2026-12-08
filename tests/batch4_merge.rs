@@ -4,6 +4,57 @@ use semblock::FormatOptions;
 use support::assert_sql_with as assert_format;
 
 #[test]
+fn standalone_and_merge_actions_share_expanded_lists() {
+    let merge = "MERGE INTO bins t\nUSING incoming s ON t.code = s.code\n\n";
+    let options = FormatOptions::default();
+    let values = "(\n    code,\n    quantity\n) VALUES (\n    s.code,\n    s.quantity\n);";
+    for prefix in [
+        "INSERT INTO bins ",
+        &format!("{merge}WHEN NOT MATCHED THEN INSERT "),
+    ] {
+        let source = values.replace(") VALUES", ")\nVALUES");
+        assert_format(
+            &format!("{prefix}{source}"),
+            &format!("{prefix}{values}"),
+            &options,
+        );
+    }
+    let set = "SET\n    quantity = s.quantity,\n    updated_at = NOW();";
+    for prefix in [
+        "UPDATE bins\n",
+        &format!("{merge}WHEN MATCHED THEN UPDATE "),
+    ] {
+        let source = set.replace("NOW()", "now()");
+        assert_format(
+            &format!("{prefix}{source}"),
+            &format!("{prefix}{set}"),
+            &options,
+        );
+    }
+}
+
+#[test]
+fn attaches_values_after_multiline_merge_insert_columns() {
+    let prefix = "MERGE INTO bins t\nUSING incoming s ON t.code = s.code\n\nWHEN NOT MATCHED THEN INSERT (\n    code,\n    quantity\n)";
+    for (input_gap, expected_gap, value_indent) in [
+        ("\n    ", " ", ""),
+        (" -- keep\n    ", " -- keep\n    ", "    "),
+        ("\n\n    ", "\n\n    ", "    "),
+        (
+            " OVERRIDING USER VALUE\n    ",
+            " OVERRIDING USER VALUE\n    ",
+            "    ",
+        ),
+    ] {
+        let source = format!("{prefix}{input_gap}VALUES (\n    s.code,\n    s.quantity\n);");
+        let expected = format!(
+            "{prefix}{expected_gap}VALUES (\n{value_indent}    s.code,\n{value_indent}    s.quantity\n{value_indent});"
+        );
+        assert_format(&source, &expected, &FormatOptions::default());
+    }
+}
+
+#[test]
 fn formats_merge_branches_as_owned_statement_blocks() {
     let source = "merge into public.items item using staging.items source on source.id = item.id when matched and source.deleted_at is not null then delete when matched then update set title = source.title, updated_at = now() when not matched then insert (id, title) values (source.id, source.title) returning item.id;";
     let expected = "MERGE INTO public.items item

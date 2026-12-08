@@ -2103,3 +2103,23 @@ release remain unchanged pending separate release work.
 
 No formatter implementation or dependency changes are included in this release
 preparation batch. Merge and PATH installation follow the new commit's CI.
+
+## 0.7.2 relation alias column wrapping
+
+- [x] Bind reviewed relation alias column lists to the shared list planner.
+- [x] Include the FROM or JOIN prefix when measuring the alias column list.
+- [x] Cover width-driven wrapping with synthetic SQL and verify semantic
+  equivalence, repeat formatting, and clean check with focused tests.
+- [x] Use verified RowExpr boundaries to wrap long implicit tuples and ROW
+  constructors in SELECT and predicates, including equality, distinctness and IN.
+- [x] Measure alias columns after an expanded VALUES wrapper from its closing
+  parenthesis, preserving the existing compact alias regression fixture.
+- [x] Rebase expanded CASE results below their branch and verify THEN and ELSE with synthetic goldens.
+- [x] Indent SQL-standard atomic bodies relative to BEGIN and align END,
+  with a synthetic multi-statement regression fixture.
+- [ ] Run the full required suite in CI.
+
+- [x] Share the expanded column-list VALUES boundary across INSERT and MERGE,
+  preserve comment and blank boundaries, and bump the pending release to 0.8.0.
+
+- [x] Share VALUES boundary planning and verify paired INSERT/UPDATE and MERGE layouts.

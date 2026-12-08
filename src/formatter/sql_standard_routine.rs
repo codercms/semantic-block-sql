@@ -52,18 +52,32 @@ pub(super) fn format_single_routine(
         return format_dollar_body(source, statement, *as_location, value, options);
     }
     let body = bind_body(source, &spec)?;
+    let header = format_header(source, body.header_end, statement, options)?;
+    let atomic_indent = if body.atomic {
+        let begin = super::tokens::tokenize(&header)?
+            .into_iter()
+            .rfind(|token| token.kind == Token::BeginP)
+            .ok_or_else(|| FormatDiagnostic::Ownership("formatted SQL body has no BEGIN".into()))?;
+        let prefix = header[..begin.start].rsplit('\n').next().unwrap_or("");
+        prefix.len() - prefix.trim_start_matches([' ', '\t']).len()
+    } else {
+        0
+    };
     let formatted_body = format_body_statements(
         source,
         body.start,
         body.end,
         body.statements,
-        body.atomic,
+        if body.atomic {
+            atomic_indent + super::INDENT_WIDTH
+        } else {
+            0
+        },
         options,
     )?;
 
     let outer_tokens =
         super::routine_header::OuterTokenOwnership::from_statement(source, statement)?;
-    let header = format_header(source, body.header_end, statement, options)?;
     let footer = super::routine_header::normalize_outer_tokens(
         &source[body.footer_start..],
         options,
@@ -73,6 +87,7 @@ pub(super) fn format_single_routine(
     if body.atomic {
         output.push('\n');
         output.push_str(&formatted_body);
+        output.extend(std::iter::repeat_n(' ', atomic_indent));
         output.push_str(footer.trim_start());
     } else {
         let header_width = output.lines().last().map_or(0, |line| line.chars().count());
@@ -183,8 +198,15 @@ fn format_dollar_body(
             (start, end, BodyStatementKind::Sql)
         })
         .collect();
-    let framed = format_body_statements(raw_body, 0, raw_body.len(), statements, true, options)
-        .map_err(|error| error.shifted(body.start))?;
+    let framed = format_body_statements(
+        raw_body,
+        0,
+        raw_body.len(),
+        statements,
+        super::INDENT_WIDTH,
+        options,
+    )
+    .map_err(|error| error.shifted(body.start))?;
     super::semantic_block::validate_hard_width(&framed, options)?;
     super::validation::equivalence::validate_equivalent_located(raw_body, &framed)
         .map_err(|error| StatementFormatError::from(error).shifted(body.start))?;
@@ -258,7 +280,7 @@ fn format_body_statements(
     start: usize,
     end: usize,
     mut statements: Vec<(usize, usize, BodyStatementKind)>,
-    indent: bool,
+    indent: usize,
     options: &FormatOptions,
 ) -> Result<String, StatementFormatError> {
     let tokens = super::tokens::tokenize(source)?;
@@ -283,11 +305,11 @@ fn format_body_statements(
     }
     let mut nested = options.clone();
     nested.semicolon_policy = SemicolonPolicy::Preserve;
-    if indent {
-        nested.soft_line_width = options.soft_line_width.saturating_sub(4).max(1);
+    if indent > 0 {
+        nested.soft_line_width = options.soft_line_width.saturating_sub(indent).max(1);
         nested.hard_line_width = options
             .hard_line_width
-            .saturating_sub(4)
+            .saturating_sub(indent)
             .max(nested.soft_line_width);
     }
     let mut output = String::new();
@@ -304,10 +326,14 @@ fn format_body_statements(
         output.push_str(&formatted.output);
         cursor = statement_end;
     }
-    output.push_str(&super::normalize_document_gap(&source[cursor..end], indent));
-    if indent {
-        Ok(indent_sql_body(
+    output.push_str(&super::normalize_document_gap(
+        &source[cursor..end],
+        indent > 0,
+    ));
+    if indent > 0 {
+        Ok(indent_sql_lines(
             output.strip_prefix('\n').unwrap_or(&output),
+            indent,
         )?)
     } else {
         Ok(output)
@@ -316,6 +342,10 @@ fn format_body_statements(
 
 /// Indent SQL trivia, never the continuation bytes of a multiline token.
 pub(super) fn indent_sql_body(source: &str) -> Result<String, FormatDiagnostic> {
+    indent_sql_lines(source, super::INDENT_WIDTH)
+}
+
+fn indent_sql_lines(source: &str, indent: usize) -> Result<String, FormatDiagnostic> {
     let tokens = super::tokens::tokenize(source)?;
     let mut output = String::new();
     let mut offset = 0;
@@ -324,7 +354,7 @@ pub(super) fn indent_sql_body(source: &str) -> Result<String, FormatDiagnostic> 
             .iter()
             .any(|token| token.start < offset && offset < token.end);
         if !line.trim().is_empty() && !continued_token {
-            output.push_str("    ");
+            output.extend(std::iter::repeat_n(' ', indent));
         }
         output.push_str(line);
         offset += line.len();

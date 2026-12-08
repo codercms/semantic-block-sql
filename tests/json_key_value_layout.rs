@@ -233,3 +233,14 @@ fn a_leading_comment_does_not_consume_the_pair_line_width() {
     let output = reviewed(&source, &FormatOptions::default());
     assert!(output.contains("'id', 1"), "{output}");
 }
+#[test]
+fn case_results_indent_expanded_calls_below_the_branch() {
+    support::assert_sql(
+        "SELECT CASE WHEN available THEN json_build_object(\n    'zone', region,\n    'count', quantity\n) ELSE json_build_object('count', 0) END;",
+        "SELECT\n    CASE\n        WHEN available THEN\n            json_build_object(\n                'zone', region,\n                'count', quantity\n            )\n        ELSE json_build_object('count', 0)\n    END;",
+    );
+    support::assert_sql(
+        "SELECT CASE WHEN available THEN 0 ELSE greatest(\n    lower_bound, -- Lower bound.\n    observed\n) END;",
+        "SELECT\n    CASE\n        WHEN available THEN 0\n        ELSE\n            GREATEST(\n                lower_bound, -- Lower bound.\n                observed\n            )\n    END;",
+    );
+}
