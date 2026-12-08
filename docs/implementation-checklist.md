@@ -2114,6 +2114,7 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
   constructors in SELECT and predicates, including equality, distinctness and IN.
 - [x] Measure alias columns after an expanded VALUES wrapper from its closing
   parenthesis, preserving the existing compact alias regression fixture.
-- [ ] Run the full required suite in CI.
-
 - [x] Rebase expanded CASE results below their branch and verify THEN and ELSE with synthetic goldens.
+- [x] Indent SQL-standard atomic bodies relative to BEGIN and align END,
+  with a synthetic multi-statement regression fixture.
+- [ ] Run the full required suite in CI.

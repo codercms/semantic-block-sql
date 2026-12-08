@@ -512,7 +512,8 @@ Separate:
 - routine attributes;
 - body introducer.
 
-For `BEGIN ATOMIC`, indent body statements one level.
+For `BEGIN ATOMIC`, indent body statements one level relative to `BEGIN`
+and align `END` with `BEGIN`.
 
 For dollar-quoted PL/pgSQL, `DECLARE`, `BEGIN`, `EXCEPTION`, and `END` are at the body root; `AS $$` does not add an indentation level.
 

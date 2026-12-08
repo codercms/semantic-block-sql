@@ -1,5 +1,13 @@
 mod support;
 
+#[test]
+fn indented_atomic_body_is_relative_to_begin() {
+    assert_sql_layout_only(
+        "CREATE FUNCTION sample_count()\nRETURNS integer\nLANGUAGE SQL\n    BEGIN ATOMIC\n        SELECT 1;\n        SELECT 2;\n    END;",
+        "CREATE FUNCTION sample_count()\nRETURNS integer\nLANGUAGE SQL\n    BEGIN ATOMIC\n        SELECT 1;\n        SELECT 2;\n    END;",
+    );
+}
+
 use support::{assert_sql_layout_only, assert_unsupported};
 
 #[test]
