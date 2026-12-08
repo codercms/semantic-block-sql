@@ -30,7 +30,7 @@ fn long_ungrouped_insert_lists_expand_one_item_per_line() {
         hard_line_width: 80,
         ..FormatOptions::default()
     };
-    let expected = "INSERT INTO public.items (\n    first_identifier,\n    second_identifier,\n    third_identifier\n)\nVALUES ($1, $2, $3)\nRETURNING\n    first_identifier,\n    second_identifier;";
+    let expected = "INSERT INTO public.items (\n    first_identifier,\n    second_identifier,\n    third_identifier\n) VALUES ($1, $2, $3)\nRETURNING\n    first_identifier,\n    second_identifier;";
 
     assert_format(source, expected, &options);
 }
@@ -99,7 +99,7 @@ fn complex_values_rows_expand_independently() {
 #[test]
 fn insert_comments_remain_attached_byte_for_byte() {
     let source = "insert into public.items (\n    id, -- identifier\n    title\n)\nvalues\n    (1, 'one'), -- first row\n    (2, 'two')\nreturning id;\n";
-    let expected = "INSERT INTO public.items (\n    id, -- identifier\n    title\n)\nVALUES\n    (1, 'one'), -- first row\n    (2, 'two')\nRETURNING id;\n";
+    let expected = "INSERT INTO public.items (\n    id, -- identifier\n    title\n) VALUES\n    (1, 'one'), -- first row\n    (2, 'two')\nRETURNING id;\n";
 
     assert_format(source, expected, &FormatOptions::default());
 }

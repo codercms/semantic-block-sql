@@ -2118,3 +2118,6 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 - [x] Indent SQL-standard atomic bodies relative to BEGIN and align END,
   with a synthetic multi-statement regression fixture.
 - [ ] Run the full required suite in CI.
+
+- [x] Share the expanded column-list VALUES boundary across INSERT and MERGE,
+  preserve comment and blank boundaries, and bump the pending release to 0.8.0.

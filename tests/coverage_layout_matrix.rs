@@ -220,7 +220,7 @@ fn expands_width_overflow_at_owner_safe_boundaries() {
             SqlCase::new(
                 "INSERT and RETURNING overflow",
                 "insert into items(alpha,beta,gamma) values(1,2,3) returning alpha,beta,gamma;",
-                "INSERT INTO items (\n    alpha,\n    beta,\n    gamma\n)\nVALUES (1, 2, 3)\nRETURNING\n    alpha,\n    beta,\n    gamma;",
+                "INSERT INTO items (\n    alpha,\n    beta,\n    gamma\n) VALUES (1, 2, 3)\nRETURNING\n    alpha,\n    beta,\n    gamma;",
             ),
         ],
         &options,

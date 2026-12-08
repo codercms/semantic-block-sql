@@ -167,6 +167,18 @@ pub(super) fn is_merge_list_open(merges: &[MergeBlock], open: usize) -> bool {
     })
 }
 
+fn values_attach_to_columns(
+    context: &PlanningContext<'_, '_>,
+    target_open: Option<usize>,
+    values: usize,
+) -> bool {
+    context.tokens[values].line_breaks_before < 2
+        && context
+            .lists
+            .iter()
+            .any(|list| Some(list.open) == target_open && list.expanded && list.close + 1 == values)
+}
+
 pub(super) fn plan_merge_statements(
     context: &PlanningContext<'_, '_>,
     merges: &[MergeBlock],
@@ -202,17 +214,26 @@ pub(super) fn plan_merge_statements(
                     plan_keyword_list(context, set, branch.end, merge.span.base_depth, true, plan);
                 }
                 MergeAction::Insert {
+                    target_open,
                     values,
                     values_open,
                     ..
                 } => {
-                    plan.break_before(values, 1, merge.span.base_depth + 1);
+                    let attach_values = values_attach_to_columns(context, target_open, values);
+                    let indent = merge.span.base_depth + usize::from(!attach_values);
+                    if !attach_values {
+                        plan.break_before(
+                            values,
+                            tokens[values].line_breaks_before.clamp(1, 2),
+                            indent,
+                        );
+                    }
                     if let Some(close) = lists
                         .iter()
                         .find(|list| list.open == values_open)
                         .map(|list| list.close)
                     {
-                        plan.set_indent(values_open..close + 1, merge.span.base_depth + 1);
+                        plan.set_indent(values_open..close + 1, indent);
                     }
                 }
                 MergeAction::Delete | MergeAction::Nothing => {}
@@ -335,7 +356,9 @@ pub(super) fn plan_insert_statements(
         let authored = plan_clause_boundaries(
             context,
             [
-                Some(source_start),
+                (!(matches!(insert.source, InsertSource::Values { .. })
+                    && values_attach_to_columns(context, insert.target_open, source_start)))
+                .then_some(source_start),
                 insert.on_conflict.map(|conflict| conflict.start),
                 insert.returning,
             ]
