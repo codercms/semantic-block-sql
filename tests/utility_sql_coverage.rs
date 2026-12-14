@@ -19,10 +19,13 @@ fn formats_plain_publication_table_changes() {
             ..Default::default()
         },
     );
+    support::assert_sql(
+        "alter publication telemetry add table lab.readings (id);",
+        "ALTER PUBLICATION telemetry ADD TABLE lab.readings(id);",
+    );
     for source in [
         "ALTER PUBLICATION telemetry SET TABLE lab.readings;",
         "ALTER PUBLICATION telemetry ADD TABLES IN SCHEMA lab;",
-        "ALTER PUBLICATION telemetry ADD TABLE lab.readings (id);",
         "ALTER PUBLICATION telemetry ADD TABLE lab.readings WHERE (id > 0);",
     ] {
         support::assert_unsupported(source);
