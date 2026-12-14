@@ -4,6 +4,19 @@ use semblock::source::{Language, format_source};
 use semblock::{FormatOptions, Severity, UnsupportedPolicy};
 
 #[test]
+fn malformed_go_reports_the_error_location() {
+    let source = "package sample\nfunc run() { var x = }\n";
+    let error = format_go_source(source, &FormatOptions::default(), &Config::default().go)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("2:") && error.contains("bytes "), "{error}");
+    assert!(
+        error.contains("missing") || error.contains("unexpected"),
+        "{error}"
+    );
+}
+
+#[test]
 fn formats_interpreted_strings_across_real_expression_contexts() {
     let source = r#"package sample
 

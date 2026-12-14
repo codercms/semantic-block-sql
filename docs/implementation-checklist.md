@@ -2123,3 +2123,10 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
   preserve comment and blank boundaries, and bump the pending release to 0.8.0.
 
 - [x] Share VALUES boundary planning and verify paired INSERT/UPDATE and MERGE layouts.
+
+## SQL input extensions
+
+- [x] Report located Go input and rewrite parse errors with a synthetic regression.
+- [ ] Add opt-in named SQL bindings and document their configuration.
+- [ ] Verify the bounded psql meta-command mode.
+- [ ] Run full CI and prepare the minor release.

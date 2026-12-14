@@ -443,6 +443,9 @@ query.sql:1:1 (bytes 0-6): error[casing.keyword]: SQL keyword or grammar constru
 ```
 
 CLI diagnostics use one-based `line:column` locations followed by a half-open UTF-8 byte range.
+Go syntax errors report the location of an unexpected fragment or missing token
+when the parser provides one. Errors in rewritten Go source identify that stage
+and use coordinates in the rewritten source.
 Indivisible-token width warnings inside reviewed SQL/PL routine bodies identify
 the inner token, including on repeated `fmt` runs. Multiline comment warnings
 identify the overlong source line; CRLF terminators are excluded from its range.
