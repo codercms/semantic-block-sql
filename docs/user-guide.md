@@ -391,6 +391,13 @@ Physical line widths exclude LF/CRLF terminators. Diagnostic lines and columns
 come from the matching input or formatted text frame; columns count Unicode
 characters while the accompanying ranges remain UTF-8 byte offsets.
 
+### psql scripts
+
+Set `[format] psql_meta_commands = true` to keep supported standalone
+backslash commands and format the SQL around them. See the
+[psql coverage table](sql-coverage.md#psql-meta-commands) for the exact subset.
+The default is off.
+
 ### Type-alias preferences
 
 `[format.type_aliases]` is empty by default, so authored type spelling is

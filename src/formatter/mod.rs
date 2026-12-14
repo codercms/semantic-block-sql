@@ -139,6 +139,7 @@ pub struct FormatOptions {
     pub unsupported_policy: UnsupportedPolicy,
     pub colon_named_args: bool,
     pub pgx_named_args: bool,
+    pub psql_meta_commands: bool,
     pub type_aliases: BTreeMap<TypeAliasFamily, String>,
 }
 
@@ -155,6 +156,7 @@ impl Default for FormatOptions {
             unsupported_policy: UnsupportedPolicy::Skip,
             colon_named_args: false,
             pgx_named_args: false,
+            psql_meta_commands: false,
             type_aliases: BTreeMap::new(),
         }
     }
@@ -382,8 +384,15 @@ fn format_document_content(
     source: &str,
     options: &FormatOptions,
 ) -> Result<FormattedContent, FormatDiagnostic> {
+    if options.psql_meta_commands
+        && let Some(result) = psql::format_script(source, options)
+    {
+        return result;
+    }
     format_document_content_at(source, options, 0)
 }
+
+mod psql;
 
 fn format_document_content_at(
     source: &str,

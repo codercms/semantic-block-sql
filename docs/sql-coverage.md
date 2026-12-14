@@ -326,6 +326,26 @@ at parser-owned type locations and typed PL/pgSQL declarations. They do not
 expand SQL syntax coverage: unsupported statements remain byte-identical, and
 qualified, quoted, custom, and `float(p)` type names remain outside the rewrite.
 
+## psql meta-commands
+
+Set `[format] psql_meta_commands = true` to preserve reviewed standalone
+psql commands while formatting SQL around them. The setting defaults to
+`false`. A command must occupy its own physical line and follow an empty SQL
+buffer or PostgreSQL statements terminated by a semicolon.
+
+| Input | Expected behavior |
+| --- | --- |
+| `\echo start`, `\warn done`, or `\timing on` on its own line | Keep the command line verbatim and format neighboring SQL. |
+| `select 1;` followed by `\echo done` | Emit `SELECT 1;` and retain the semicolon even with the omit policy. |
+| `select 1` followed by `\gset` or `\echo pending` | Preserve the entire file and report a parse failure. |
+| `\if`, `\i`, inline or chained commands, and backtick substitution | Outside the reviewed subset. Unrecognized input remains unchanged. |
+| Command-like lines inside strings, comments, and `COPY FROM STDIN` data | Keep them as SQL text or data. Semblock does not split at those lines. |
+
+Semblock never executes commands or performs variable substitution. SQL before
+a command must parse natively to establish the boundary. A command after a
+`COPY FROM STDIN` payload is outside the supported subset. See
+`tests/psql_meta_commands.rs` for exact output and error cases.
+
 ## Known unsupported boundaries
 
 The following valid PostgreSQL forms are deliberately preserved as unsupported today and have explicit boundary tests:

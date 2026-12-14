@@ -2131,5 +2131,5 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
   their configuration, and cover native syntax, COPY, and Go controls.
 - [x] Preserve pgx placeholder adjacency and spelling with a separate opt-in,
   while retaining PostgreSQL operator parsing.
-- [ ] Verify the bounded psql meta-command mode.
+- [x] Verify the bounded psql meta-command mode and document its coverage.
 - [ ] Run full CI and prepare the minor release.
