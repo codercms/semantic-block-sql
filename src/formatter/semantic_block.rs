@@ -1480,9 +1480,34 @@ fn plan_case_result_boundaries(
         .iter()
         .filter(|range| range.kind == ExpressionOwnerKind::CaseResult)
     {
+        let case_start = (result.start..result.end)
+            .find(|&index| !tokens[index].is_comment() && tokens[index].kind != Token::Ascii40);
+        let nested_case = case_start
+            .and_then(|start| {
+                context
+                    .cases
+                    .binary_search_by_key(&start, |case| case.start)
+                    .ok()
+            })
+            .map(|index| &context.cases[index])
+            .filter(|case| case.expanded && case.end < result.end);
         let Some((&line_start, line_break)) = plan.before.range(..=result.start).next_back() else {
             continue;
         };
+        if let Some(case) = nested_case
+            && let Some(closing_break) = plan.before.get(&case.end)
+        {
+            let branch_indent =
+                plan.line_indent_for(plan.line_start(result.start - 1), result.root_indent);
+            let lines = plan.before.get(&result.start).map_or(1, |line| line.lines);
+            plan.rebase_indents(
+                result.start..result.end,
+                closing_break.indent,
+                branch_indent + 1,
+            );
+            plan.break_before(result.start, lines, branch_indent + 1);
+            continue;
+        }
         if line_start == result.start {
             continue;
         }

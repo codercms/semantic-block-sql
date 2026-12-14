@@ -1,5 +1,11 @@
 # Durable implementation checklist
 
+## Nested CASE branch indentation
+
+- [x] Rebase expanded nested CASE expressions under THEN and ELSE. Cover
+  compact siblings, parentheses, comments, and repeat formatting with synthetic
+  fixtures.
+
 ## Publication column lists and temporary CTAS
 
 - [x] Bind publication column names to the AST and format each list using the

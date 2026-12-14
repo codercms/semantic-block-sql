@@ -442,7 +442,9 @@ END
 A complete short `CASE` may remain inline.
 When a branch result has an expanded argument list, place the result on a
 continuation line below `THEN` or `ELSE` and indent the arguments relative to
-their call. Keep compact results inline when they fit.
+their call. An expanded nested `CASE` starts on the same continuation tier.
+Its branches indent one tier further and its `END` aligns with its `CASE`.
+Keep compact results inline when they fit.
 
 ### 13.3 CTEs
 
