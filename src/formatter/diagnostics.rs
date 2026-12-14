@@ -638,6 +638,18 @@ fn token_diagnostic(
     expected: &str,
 ) -> Diagnostic {
     let token = &tokens[index];
+    if token.kind == Token::Sconst
+        && dollar_token_content(actual).is_some()
+        && dollar_token_content(expected).is_some()
+    {
+        return Diagnostic {
+            rule_id: "layout.routine_body".into(),
+            severity: Severity::Error,
+            message: "routine body layout differs from the formatter output".into(),
+            source_range: SourceRange::new(token.start, token.end),
+            fix_available: true,
+        };
+    }
     let (rule_id, subject) = if token.kind == Token::NotEquals {
         ("operator.not_equal", "not-equal operator")
     } else if is_function_call_name(tokens, index) {

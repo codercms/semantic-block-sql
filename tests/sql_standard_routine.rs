@@ -1,6 +1,27 @@
 mod support;
 
 #[test]
+fn changed_dollar_body_has_a_short_layout_diagnostic() {
+    let source = "CREATE FUNCTION sample() RETURNS integer LANGUAGE SQL AS $$select 1;$$;";
+    let result = semblock::format_sql_result(source, &Default::default());
+    let diagnostic = result
+        .diagnostics
+        .iter()
+        .find(|item| item.rule_id == "layout.routine_body")
+        .unwrap();
+    assert_eq!(
+        diagnostic.message,
+        "routine body layout differs from the formatter output"
+    );
+    assert!(
+        !result
+            .diagnostics
+            .iter()
+            .any(|item| item.rule_id == "casing.keyword" && item.message.contains("$$"))
+    );
+}
+
+#[test]
 fn indented_atomic_body_is_relative_to_begin() {
     assert_sql_layout_only(
         "CREATE FUNCTION sample_count()\nRETURNS integer\nLANGUAGE SQL\n    BEGIN ATOMIC\n        SELECT 1;\n        SELECT 2;\n    END;",

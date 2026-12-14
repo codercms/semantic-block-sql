@@ -450,6 +450,8 @@ query.sql:1:1 (bytes 0-6): error[casing.keyword]: SQL keyword or grammar constru
 ```
 
 CLI diagnostics use one-based `line:column` locations followed by a half-open UTF-8 byte range.
+Changes inside a dollar-quoted routine body use `layout.routine_body`
+without printing the complete body in the diagnostic.
 Go and Rust syntax errors report the location of an unexpected fragment or missing token
 when the parser provides one. Errors in rewritten host source identify that stage
 and use coordinates in the rewritten source.
