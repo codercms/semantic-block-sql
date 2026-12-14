@@ -469,6 +469,15 @@ Preserve parentheses and operation precedence.
 - Short rows may remain inline.
 - Complex rows expand independently.
 - Adjacent rows may use different layouts.
+
+### Named SQL bindings
+
+With `[format] colon_named_args = true` (default `false`), retry SQL that
+fails native parsing with temporary positional parameters for `:name` in
+reviewed expression positions. Do not reinterpret native PostgreSQL syntax,
+including array subscripts or SQL/JSON key separators. Preserve each
+placeholder's spelling, and retain the original parse error if the adaptation
+does not parse.
 - In `INSERT INTO ... VALUES`, attach `VALUES` to the closing line of an
   expanded target column list when no comment, blank line, or clause intervenes.
   Keep the existing row layout after `VALUES`.

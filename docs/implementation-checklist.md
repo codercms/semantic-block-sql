@@ -2127,6 +2127,9 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 ## SQL input extensions
 
 - [x] Report located Go input and rewrite parse errors with a synthetic regression.
-- [ ] Add opt-in named SQL bindings and document their configuration.
+- [x] Add opt-in colon bindings in reviewed expression positions, document
+  their configuration, and cover native syntax, COPY, and Go controls.
+- [ ] Evaluate preserving pgx placeholder adjacency without overriding native
+  PostgreSQL operators.
 - [ ] Verify the bounded psql meta-command mode.
 - [ ] Run full CI and prepare the minor release.

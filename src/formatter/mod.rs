@@ -137,6 +137,7 @@ pub struct FormatOptions {
     pub not_equal_policy: NotEqualPolicy,
     pub syntax_diagnostics: SyntaxDiagnostics,
     pub unsupported_policy: UnsupportedPolicy,
+    pub colon_named_args: bool,
     pub type_aliases: BTreeMap<TypeAliasFamily, String>,
 }
 
@@ -151,6 +152,7 @@ impl Default for FormatOptions {
             not_equal_policy: NotEqualPolicy::Preserve,
             syntax_diagnostics: SyntaxDiagnostics::ParserAvailable,
             unsupported_policy: UnsupportedPolicy::Skip,
+            colon_named_args: false,
             type_aliases: BTreeMap::new(),
         }
     }
@@ -309,7 +311,23 @@ fn format_document_once(
     format_document_content(source, options)
 }
 
+mod named_bindings;
+
 fn format_regular_document_once(
+    source: &str,
+    options: &FormatOptions,
+    source_line_offset: usize,
+) -> Result<FormattedContent, FormatDiagnostic> {
+    match format_native_document_once(source, options, source_line_offset) {
+        Err(original @ FormatDiagnostic::PostgreSqlParse(_)) if options.colon_named_args => {
+            named_bindings::format_colon_bindings(source, options, source_line_offset)
+                .unwrap_or(Err(original))
+        }
+        result => result,
+    }
+}
+
+fn format_native_document_once(
     source: &str,
     options: &FormatOptions,
     source_line_offset: usize,

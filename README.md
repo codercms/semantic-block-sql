@@ -271,7 +271,22 @@ See the [user guide](docs/user-guide.md#go-source) for supported Go expression s
 semblock init
 ```
 
-Common settings:
+### Named SQL bindings
+
+Enable `:name` in SQL that goes through a named-binding layer:
+
+```toml
+[format]
+colon_named_args = true # Allow :name in reviewed SQL expression positions.
+```
+
+The default is `false`. The setting applies to standalone SQL and embedded
+SQL literals. A `.sql` file loaded via Go's `//go:embed` uses the same setting
+when semblock formats that file. PostgreSQL syntax takes precedence, including
+`samples[:upper]` slices and the `@` operator. Semblock preserves bind names
+and does not perform runtime binding.
+
+### Common settings
 
 ```toml
 [format]
