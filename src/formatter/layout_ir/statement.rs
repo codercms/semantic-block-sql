@@ -10,7 +10,8 @@ use crate::formatter::ownership::{
     ViewCheckSpec, ViewSpec,
 };
 use crate::formatter::tokens::{
-    is_join_start, is_query_clause_start, next_non_comment, previous_non_comment,
+    is_join_start, is_query_clause_start, next_non_comment, outside_case_indices,
+    previous_non_comment,
 };
 
 pub(super) fn bind_body_start(
@@ -2007,7 +2008,12 @@ pub(super) fn bind_merge(
         Token::Using,
     )
     .ok_or_else(|| FormatDiagnostic::Ownership("supported MERGE has no USING clause".into()))?;
-    let first_when = find_kind(tokens, depths, using + 1, boundary, base_depth, Token::When)
+    let branch_starts = outside_case_indices(tokens, using + 1, boundary)
+        .filter(|&index| depths[index] == base_depth && tokens[index].kind == Token::When)
+        .collect::<Vec<_>>();
+    let first_when = branch_starts
+        .first()
+        .copied()
         .ok_or_else(|| FormatDiagnostic::Ownership("supported MERGE has no WHEN branch".into()))?;
     let on = (using + 1..first_when)
         .rev()
@@ -2023,23 +2029,16 @@ pub(super) fn bind_merge(
         "MERGE USING",
     )?;
 
-    let branch_starts = (first_when..boundary)
-        .filter(|index| depths[*index] == base_depth && tokens[*index].kind == Token::When)
-        .collect::<Vec<_>>();
     let mut branches = Vec::with_capacity(branch_starts.len());
     for (position, start) in branch_starts.iter().copied().enumerate() {
         let branch_end = branch_starts.get(position + 1).copied().unwrap_or(boundary);
-        let then = find_kind(
-            tokens,
-            depths,
-            start + 1,
-            branch_end,
-            base_depth,
-            Token::Then,
-        )
-        .ok_or_else(|| FormatDiagnostic::Ownership("MERGE branch has no THEN".into()))?;
+        let then = outside_case_indices(tokens, start + 1, branch_end)
+            .find(|&index| depths[index] == base_depth && tokens[index].kind == Token::Then)
+            .ok_or_else(|| FormatDiagnostic::Ownership("MERGE branch has no THEN".into()))?;
         let condition = find_kind(tokens, depths, start + 1, then, base_depth, Token::And);
-        let action_start = then + 1;
+        let action_start = next_non_comment(tokens, then)
+            .filter(|&index| index < branch_end)
+            .ok_or_else(|| FormatDiagnostic::Ownership("MERGE branch has no action".into()))?;
         let action = match tokens.get(action_start).map(|token| token.kind) {
             Some(Token::DeleteP) => MergeAction::Delete,
             Some(Token::Update) => MergeAction::Update {
@@ -2099,9 +2098,9 @@ pub(super) fn bind_merge(
                 }
             }
             Some(Token::Do)
-                if tokens
-                    .get(action_start + 1)
-                    .is_some_and(|token| token.kind == Token::Nothing) =>
+                if next_non_comment(tokens, action_start).is_some_and(|index| {
+                    index < branch_end && tokens[index].kind == Token::Nothing
+                }) =>
             {
                 MergeAction::Nothing
             }

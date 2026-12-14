@@ -9,7 +9,7 @@ use super::layout_ir::{
 };
 use super::ownership::SupportedDocument;
 use super::structure::TokenStructure;
-use super::tokens::{SqlToken, TokenRole, is_join_start, tokenize};
+use super::tokens::{SqlToken, TokenRole, is_join_start, outside_case_indices, tokenize};
 use super::{
     FormatDiagnostic, FormatOptions, FormatWarning, INDENT_WIDTH, NotEqualPolicy, SemicolonPolicy,
     SourceRange,
@@ -1121,25 +1121,6 @@ fn predicate_has_authored_root_break(
                     && tokens[index].line_breaks_before > 0
             })
         })
-}
-
-fn outside_case_indices<'a>(
-    tokens: &'a [SqlToken<'_>],
-    start: usize,
-    end: usize,
-) -> impl Iterator<Item = usize> + 'a {
-    let mut nested = 0usize;
-    (start..end).filter(move |&index| match tokens[index].kind {
-        Token::Case => {
-            nested += 1;
-            false
-        }
-        Token::EndP if nested > 0 => {
-            nested -= 1;
-            false
-        }
-        _ => nested == 0,
-    })
 }
 
 fn boolean_root_depth(
