@@ -469,6 +469,9 @@ Preserve parentheses and operation precedence.
 - Short rows may remain inline.
 - Complex rows expand independently.
 - Adjacent rows may use different layouts.
+- In `INSERT INTO ... VALUES`, attach `VALUES` to the closing line of an
+  expanded target column list when no comment, blank line, or clause intervenes.
+  Keep the existing row layout after `VALUES`.
 
 ### Named SQL bindings
 
@@ -490,13 +493,12 @@ standalone `\echo`, `\warn`, `\timing`, `\set`, `\unset`, and
 `\if`/`\elif`/`\else`/`\endif` lines at verified SQL statement boundaries.
 Check conditional nesting and format every branch without evaluating conditions.
 Malformed blocks leave the document unchanged with a located diagnostic.
-A command before which SQL is pending is outside this
-mode. Preserve terminating semicolons before commands regardless of the
-semicolon policy. Do not execute commands, expand variables, or scan COPY
-payloads for commands.
-- In `INSERT INTO ... VALUES`, attach `VALUES` to the closing line of an
-  expanded target column list when no comment, blank line, or clause intervenes.
-  Keep the existing row layout after `VALUES`.
+A standalone `\gset` with an optional plain ASCII alphanumeric/underscore
+prefix may terminate exactly one pending native `SELECT` without `INTO`.
+Other commands with pending SQL are outside this mode. Preserve terminating
+semicolons before ordinary commands and the absence of a semicolon before
+`\gset` regardless of the semicolon policy. Do not execute commands, expand
+variables, or scan COPY payloads for commands.
 
 ### 13.6 `ON CONFLICT`
 

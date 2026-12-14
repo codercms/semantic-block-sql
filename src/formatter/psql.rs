@@ -29,14 +29,15 @@ pub(super) fn format_script(
                 | "\\elif"
                 | "\\else"
                 | "\\endif"
+                | "\\gset"
         ) || trimmed[1..].contains(['\\', '`'])
         {
             continue;
         }
-        if complete_buffer(&source[cursor..start]) {
+        let args = trimmed[command.len()..].trim();
+        if complete_buffer(&source[cursor..start], command == "\\gset", args) {
             let command_start = start + line.len() - trimmed.len();
             let range = SourceRange::new(command_start, command_start + command.len());
-            let args = trimmed[command.len()..].trim();
             let problem = match command {
                 "\\if" | "\\elif" if args.is_empty() => Some("missing condition"),
                 "\\else" | "\\endif" if !args.is_empty() => Some("unexpected arguments"),
@@ -74,12 +75,12 @@ pub(super) fn format_script(
     Some(format_segments(source, options, ranges))
 }
 
-fn complete_buffer(source: &str) -> bool {
+fn complete_buffer(source: &str, gset: bool, args: &str) -> bool {
     let Ok(parsed) = pg_query::parse(source) else {
         return false;
     };
     if parsed.protobuf.stmts.is_empty() {
-        return true;
+        return !gset;
     }
     // COPY data is not a SQL query buffer, even if its rows happen to parse.
     if parsed.protobuf.stmts.iter().any(|raw| {
@@ -91,11 +92,25 @@ fn complete_buffer(source: &str) -> bool {
     }) {
         return false;
     }
+    if gset
+        && (!args
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            || !matches!(
+                parsed.protobuf.stmts.last()
+                    .and_then(|raw| raw.stmt.as_deref())
+                    .and_then(|stmt| stmt.node.as_ref()),
+                Some(Node::SelectStmt(select))
+                    if select.into_clause.is_none() && select.values_lists.is_empty()
+            ))
+    {
+        return false;
+    }
     super::tokens::tokenize(source).is_ok_and(|tokens| {
         tokens
             .iter()
             .rfind(|token| !token.is_comment())
-            .is_some_and(|token| token.kind == Token::Ascii59)
+            .is_some_and(|token| (token.kind == Token::Ascii59) != gset)
     })
 }
 
@@ -120,7 +135,7 @@ fn format_segments(
         let sql = &source[cursor..range.start];
         let mut segment_options = options.clone();
         if !range.is_empty() {
-            // A semicolon flushes the query buffer before the next command.
+            // Keep ordinary boundaries flushed and leave a gset buffer pending.
             segment_options.semicolon_policy = super::SemicolonPolicy::Preserve;
         }
         let output_offset = result.output.len();

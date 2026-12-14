@@ -66,13 +66,56 @@ fn psql_does_not_split_pending_queries_or_unreviewed_commands() {
     };
     for source in [
         "select 1\n\\echo pending\n;",
-        "select 1\n\\gset\nselect 2;",
+        "select 1;\n\\gset\nselect 2;",
         "\\echo safe\nselect 1;\n\\i extra.sql",
         "\\echo safe\nselect 1;\n\\echo `date`",
     ] {
         let result = format_sql_result(source, &options);
         assert_eq!(result.output, source);
         assert_eq!(result.diagnostics[0].rule_id, "syntax.parse_failure");
+    }
+}
+
+#[test]
+fn gset_terminates_one_pending_select_without_inserting_a_semicolon() {
+    let options = FormatOptions {
+        psql_meta_commands: true,
+        semicolon_policy: semblock::SemicolonPolicy::Require,
+        ..Default::default()
+    };
+    for command in ["\\gset", "\\gset flags_"] {
+        let source = format!(
+            "select 0;\nselect exists(select 1 from readings) as enabled\n{command}\n\\if :enabled\nselect 2;\n\\endif\n"
+        );
+        let expected = format!(
+            "SELECT 0;\nSELECT\n    EXISTS (SELECT 1 FROM readings) AS enabled\n{command}\n\\if :enabled\nSELECT 2;\n\\endif\n"
+        );
+        let result = format_sql_result(&source, &options);
+        assert_eq!(result.output, expected, "{:?}", result.diagnostics);
+        assert!(check_sql(&expected, &options).compliant);
+    }
+}
+
+#[test]
+fn gset_leaves_unreviewed_buffers_unchanged() {
+    let options = FormatOptions {
+        psql_meta_commands: true,
+        ..Default::default()
+    };
+    for source in [
+        "\\gset\n",
+        "select 1;\n\\gset\n",
+        "select 1 \\gset\n",
+        "select from\n\\gset\n",
+        "select 1\n\\gset :prefix\n",
+        "delete from readings returning id\n\\gset\n",
+    ] {
+        let result = format_sql_result(source, &options);
+        assert_eq!(result.output, source);
+        assert_eq!(
+            result.diagnostics[0].rule_id, "syntax.parse_failure",
+            "{source}"
+        );
     }
 }
 

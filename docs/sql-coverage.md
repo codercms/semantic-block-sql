@@ -340,13 +340,16 @@ buffer or PostgreSQL statements terminated by a semicolon.
 | `\if :MODE`, nested `\if`, `\elif`, `\else`, and `\endif` | Keep directive lines verbatim and format SQL in every branch without evaluating conditions. |
 | A duplicate `\else`, `\elif` after `\else`, or unmatched `\if` or `\endif` | Preserve the entire file and report `syntax.psql_conditional` at the offending command. |
 | `select 1;` followed by `\echo done` | Emit `SELECT 1;` and retain the semicolon even with the omit policy. |
-| `select 1` followed by `\gset` or `\echo pending` | Preserve the entire file and report a parse failure. |
-| `\if`, `\i`, inline or chained commands, and backtick substitution | Outside the reviewed subset. Unrecognized input remains unchanged. |
+| One pending `select 1 AS enabled` followed by standalone `\gset` or `\gset flags_` | Format the SELECT, preserve the command, and keep the semicolon absent even with the require policy. |
+| `select 1` followed by `\echo pending`, or an empty buffer followed by `\gset` | Preserve the entire file and report a parse failure. |
+| `\i`, inline or chained commands, and backtick substitution | Outside the reviewed subset. Unrecognized input remains unchanged. |
 | Command-like lines inside strings, comments, and `COPY FROM STDIN` data | Keep them as SQL text or data. Semblock does not split at those lines. |
 
 Semblock never executes commands or performs variable substitution. SQL before
 a command must parse natively to establish the boundary. A command after a
-`COPY FROM STDIN` payload is outside the supported subset. See
+`COPY FROM STDIN` payload is outside the supported subset. For `\gset`,
+only one pending native `SELECT` and an optional plain ASCII
+alphanumeric/underscore prefix are covered. See
 `tests/psql_meta_commands.rs` for exact output and error cases.
 
 ## Known unsupported boundaries
