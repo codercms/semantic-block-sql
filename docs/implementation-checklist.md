@@ -2132,4 +2132,5 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 - [x] Preserve pgx placeholder adjacency and spelling with a separate opt-in,
   while retaining PostgreSQL operator parsing.
 - [x] Verify the bounded psql meta-command mode and document its coverage.
-- [ ] Run full CI and prepare the minor release.
+- [x] Select the SQLx Go parity fixture explicitly and bump to 0.9.0.
+- [ ] Run full CI for the 0.9.0 commit and prepare the minor release.
