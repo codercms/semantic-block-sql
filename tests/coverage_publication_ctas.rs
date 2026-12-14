@@ -30,6 +30,14 @@ fn temporary_ctas_on_commit_modes() {
 }
 
 #[test]
+fn ctas_query_calls_keep_function_spacing() {
+    support::assert_sql(
+        "create table snapshot as select lower(label) from readings;",
+        "CREATE TABLE snapshot AS\nSELECT lower(label)\nFROM readings;",
+    );
+}
+
+#[test]
 fn nearby_unreviewed_forms_are_preserved() {
     for source in [
         "alter publication feed add table demo.readings(id) where (id > 0);",

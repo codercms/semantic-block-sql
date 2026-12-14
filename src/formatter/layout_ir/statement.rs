@@ -1022,6 +1022,22 @@ pub(super) fn bind_create_table(
         spec.options > 0,
     )?;
 
+    let partition_key_open = clauses
+        .iter()
+        .copied()
+        .find(|&index| tokens[index].kind == Token::Partition)
+        .and_then(|partition| next_non_comment(tokens, partition))
+        .filter(|&by| tokens[by].kind == Token::By)
+        .and_then(|by| next_non_comment(tokens, by))
+        .and_then(|strategy| next_non_comment(tokens, strategy))
+        .filter(|&open| open < end && tokens[open].kind == Token::Ascii40);
+    require_presence(
+        "CREATE TABLE",
+        "partition key list",
+        partition_key_open.is_some(),
+        spec.has_partition_spec,
+    )?;
+
     Ok(CreateTableBlock {
         span: TokenSpan {
             start: statement.range.start,
@@ -1035,6 +1051,7 @@ pub(super) fn bind_create_table(
         identifier_tokens,
         grammar_tokens: (body_start..table)
             .filter(|index| tokens[*index].kind == Token::Global)
+            .chain(partition_key_open)
             .collect(),
     })
 }

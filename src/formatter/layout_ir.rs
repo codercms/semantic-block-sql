@@ -685,6 +685,11 @@ impl LayoutDocument {
                 _ => &[],
             })
             .copied()
+            .chain(statements.iter().filter_map(|statement| match statement {
+                StatementLayout::CreateTable(block) => block.open,
+                StatementLayout::CreateIndex(block) => Some(block.key_open),
+                _ => None,
+            }))
             .chain(document.ast_keywords().iter().copied())
             .collect();
 

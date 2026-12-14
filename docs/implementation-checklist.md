@@ -8,6 +8,8 @@
 
 ## Publication column lists and temporary CTAS
 
+- [x] Share spacing for bound table-definition, partition-key, index-key, and
+  publication column-list openers. Keep CTAS query calls on function spacing.
 - [x] Bind publication column names to the AST and format each list using the
   shared list planner, preserving comments and authored groups.
 - [x] Verify all three temporary CTAS `ON COMMIT` modes against the AST and
