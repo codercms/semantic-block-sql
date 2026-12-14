@@ -391,6 +391,13 @@ Physical line widths exclude LF/CRLF terminators. Diagnostic lines and columns
 come from the matching input or formatted text frame; columns count Unicode
 characters while the accompanying ranges remain UTF-8 byte offsets.
 
+### psql scripts
+
+Set `[format] psql_meta_commands = true` to keep supported standalone
+backslash commands and format the SQL around them. See the
+[psql coverage table](sql-coverage.md#psql-meta-commands) for the exact subset.
+The default is off.
+
 ### Type-alias preferences
 
 `[format.type_aliases]` is empty by default, so authored type spelling is
@@ -443,6 +450,11 @@ query.sql:1:1 (bytes 0-6): error[casing.keyword]: SQL keyword or grammar constru
 ```
 
 CLI diagnostics use one-based `line:column` locations followed by a half-open UTF-8 byte range.
+Changes inside a dollar-quoted routine body use `layout.routine_body`
+without printing the complete body in the diagnostic.
+Go and Rust syntax errors report the location of an unexpected fragment or missing token
+when the parser provides one. Errors in rewritten host source identify that stage
+and use coordinates in the rewritten source.
 Indivisible-token width warnings inside reviewed SQL/PL routine bodies identify
 the inner token, including on repeated `fmt` runs. Multiline comment warnings
 identify the overlong source line; CRLF terminators are excluded from its range.

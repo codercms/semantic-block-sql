@@ -137,6 +137,9 @@ pub struct FormatOptions {
     pub not_equal_policy: NotEqualPolicy,
     pub syntax_diagnostics: SyntaxDiagnostics,
     pub unsupported_policy: UnsupportedPolicy,
+    pub colon_named_args: bool,
+    pub pgx_named_args: bool,
+    pub psql_meta_commands: bool,
     pub type_aliases: BTreeMap<TypeAliasFamily, String>,
 }
 
@@ -151,6 +154,9 @@ impl Default for FormatOptions {
             not_equal_policy: NotEqualPolicy::Preserve,
             syntax_diagnostics: SyntaxDiagnostics::ParserAvailable,
             unsupported_policy: UnsupportedPolicy::Skip,
+            colon_named_args: false,
+            pgx_named_args: false,
+            psql_meta_commands: false,
             type_aliases: BTreeMap::new(),
         }
     }
@@ -206,6 +212,11 @@ pub enum FormatDiagnostic {
     PostgreSqlParse(String),
     #[error("PostgreSQL scan failed: {0}")]
     PostgreSqlScan(String),
+    #[error("invalid psql conditional: {message}")]
+    PsqlConditional {
+        message: &'static str,
+        range: SourceRange,
+    },
     #[error("unsupported PostgreSQL syntax: {feature}")]
     UnsupportedSyntax {
         feature: String,
@@ -309,7 +320,23 @@ fn format_document_once(
     format_document_content(source, options)
 }
 
+mod named_bindings;
+
 fn format_regular_document_once(
+    source: &str,
+    options: &FormatOptions,
+    source_line_offset: usize,
+) -> Result<FormattedContent, FormatDiagnostic> {
+    match format_native_document_once(source, options, source_line_offset) {
+        Err(original @ FormatDiagnostic::PostgreSqlParse(_)) if options.colon_named_args => {
+            named_bindings::format_colon_bindings(source, options, source_line_offset)
+                .unwrap_or(Err(original))
+        }
+        result => result,
+    }
+}
+
+fn format_native_document_once(
     source: &str,
     options: &FormatOptions,
     source_line_offset: usize,
@@ -362,8 +389,15 @@ fn format_document_content(
     source: &str,
     options: &FormatOptions,
 ) -> Result<FormattedContent, FormatDiagnostic> {
+    if options.psql_meta_commands
+        && let Some(result) = psql::format_script(source, options)
+    {
+        return result;
+    }
     format_document_content_at(source, options, 0)
 }
+
+mod psql;
 
 fn format_document_content_at(
     source: &str,

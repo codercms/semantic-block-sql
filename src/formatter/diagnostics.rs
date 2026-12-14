@@ -468,6 +468,7 @@ pub(crate) fn failure_diagnostic(source: &str, error: &FormatDiagnostic) -> Diag
             "syntax.parse_failure"
         }
         FormatDiagnostic::UnsupportedSyntax { .. } => "syntax.unsupported",
+        FormatDiagnostic::PsqlConditional { .. } => "syntax.psql_conditional",
         FormatDiagnostic::HardLineExceeded { .. } => "layout.hard_line_width",
         FormatDiagnostic::SemanticMismatch
         | FormatDiagnostic::ProtectedTokenChanged(_)
@@ -479,6 +480,7 @@ pub(crate) fn failure_diagnostic(source: &str, error: &FormatDiagnostic) -> Diag
             syntax_source_range(source, SourceRange::new(*start, *end))
         }
         FormatDiagnostic::PostgreSqlParse(message) => parse_failure_source_range(source, message),
+        FormatDiagnostic::PsqlConditional { range, .. } => *range,
         _ => SourceRange::new(0, source.len()),
     };
     let message = match error {
@@ -636,6 +638,18 @@ fn token_diagnostic(
     expected: &str,
 ) -> Diagnostic {
     let token = &tokens[index];
+    if token.kind == Token::Sconst
+        && dollar_token_content(actual).is_some()
+        && dollar_token_content(expected).is_some()
+    {
+        return Diagnostic {
+            rule_id: "layout.routine_body".into(),
+            severity: Severity::Error,
+            message: "routine body layout differs from the formatter output".into(),
+            source_range: SourceRange::new(token.start, token.end),
+            fix_available: true,
+        };
+    }
     let (rule_id, subject) = if token.kind == Token::NotEquals {
         ("operator.not_equal", "not-equal operator")
     } else if is_function_call_name(tokens, index) {

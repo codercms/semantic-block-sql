@@ -1,4 +1,4 @@
-use pg_query::protobuf::{RawStmt, Token};
+use pg_query::protobuf::{OnCommitAction, RawStmt, Token};
 
 use super::tokens::SqlToken;
 use super::{FormatDiagnostic, SourceRange};
@@ -272,6 +272,7 @@ pub(super) struct ViewSpec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct MaterializedViewSpec {
     pub if_not_exists: bool,
+    pub on_commit: OnCommitAction,
     pub aliases: usize,
     pub options: usize,
     pub has_access_method: bool,
@@ -479,6 +480,12 @@ impl TableLockMode {
 
 /// Reviewed top-level migration/utility statement family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PublicationTableAction {
+    Add,
+    Drop,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum UtilityStatementKind {
     Begin,
     Commit,
@@ -527,11 +534,15 @@ pub(super) enum UtilityStatementKind {
     CreateCast,
     CreateSchema,
     AlterSequence,
+    AlterPublicationTables {
+        action: PublicationTableAction,
+        columns: Vec<Vec<String>>,
+    },
     RenameObject,
 }
 
 impl UtilityStatementKind {
-    pub fn expected_token(self) -> Token {
+    pub fn expected_token(&self) -> Token {
         match self {
             Self::Begin => Token::BeginP,
             Self::Commit => Token::Commit,
@@ -556,6 +567,7 @@ impl UtilityStatementKind {
             | Self::AlterDomain
             | Self::AlterPolicy
             | Self::AlterSequence
+            | Self::AlterPublicationTables { .. }
             | Self::RenameObject => Token::Alter,
             Self::CreateEnum
             | Self::CreateCompositeType { .. }
@@ -573,7 +585,7 @@ impl UtilityStatementKind {
         }
     }
 
-    pub fn family_name(self) -> &'static str {
+    pub fn family_name(&self) -> &'static str {
         match self {
             Self::Begin => "BEGIN",
             Self::Commit => "COMMIT",
@@ -613,6 +625,7 @@ impl UtilityStatementKind {
             Self::CreateCast => "CREATE CAST",
             Self::CreateSchema => "CREATE SCHEMA",
             Self::AlterSequence => "ALTER SEQUENCE",
+            Self::AlterPublicationTables { .. } => "ALTER PUBLICATION",
             Self::RenameObject => "ALTER ... RENAME",
         }
     }
@@ -635,6 +648,7 @@ pub(super) enum StatementSpec {
     Merge(MergeSpec),
     View(ViewSpec),
     MaterializedView(MaterializedViewSpec),
+    CreateTableAs(MaterializedViewSpec),
     CreateTable(CreateTableSpec),
     CreateIndex(CreateIndexSpec),
     AlterTable(AlterTableSpec),
@@ -652,6 +666,7 @@ impl StatementSpec {
             Self::Merge(_) => Token::Merge,
             Self::View(_)
             | Self::MaterializedView(_)
+            | Self::CreateTableAs(_)
             | Self::CreateTable(_)
             | Self::CreateIndex(_) => Token::Create,
             Self::AlterTable(_) => Token::Alter,
@@ -669,6 +684,7 @@ impl StatementSpec {
             Self::Merge(_) => "MERGE",
             Self::View(_) => "CREATE VIEW",
             Self::MaterializedView(_) => "CREATE MATERIALIZED VIEW",
+            Self::CreateTableAs(_) => "CREATE TABLE AS",
             Self::CreateTable(_) => "CREATE TABLE",
             Self::CreateIndex(_) => "CREATE INDEX",
             Self::AlterTable(_) => "ALTER TABLE",
@@ -686,6 +702,7 @@ impl StatementSpec {
             Self::Merge(spec) => spec.has_with,
             Self::View(_)
             | Self::MaterializedView(_)
+            | Self::CreateTableAs(_)
             | Self::CreateTable(_)
             | Self::CreateIndex(_)
             | Self::AlterTable(_)

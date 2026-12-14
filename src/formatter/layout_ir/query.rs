@@ -438,7 +438,7 @@ fn statement_query_suffix(
                     })
             })
         }
-        StatementSpec::MaterializedView(_) => {
+        StatementSpec::MaterializedView(_) | StatementSpec::CreateTableAs(_) => {
             (select + 1..statement.range.end).rev().find(|index| {
                 depths[*index] == base_depth
                     && tokens[*index].kind == Token::With

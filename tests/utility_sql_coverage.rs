@@ -1,5 +1,37 @@
 mod support;
 
+#[test]
+fn formats_plain_publication_table_changes() {
+    support::assert_sql(
+        "alter publication telemetry add table lab.readings, archive, north.summary;",
+        "ALTER PUBLICATION telemetry ADD TABLE lab.readings, archive, north.summary;",
+    );
+    support::assert_sql(
+        "alter publication \"Select\" drop table lab.\"Table\", readings;",
+        "ALTER PUBLICATION \"Select\" DROP TABLE lab.\"Table\", readings;",
+    );
+    support::assert_sql_with(
+        "alter publication telemetry add table lab.long_table_name, lab.another_long_table_name;",
+        "ALTER PUBLICATION telemetry ADD TABLE\n    lab.long_table_name,\n    lab.another_long_table_name;",
+        &semblock::FormatOptions {
+            soft_line_width: 55,
+            hard_line_width: 70,
+            ..Default::default()
+        },
+    );
+    support::assert_sql(
+        "alter publication telemetry add table lab.readings (id);",
+        "ALTER PUBLICATION telemetry ADD TABLE lab.readings (id);",
+    );
+    for source in [
+        "ALTER PUBLICATION telemetry SET TABLE lab.readings;",
+        "ALTER PUBLICATION telemetry ADD TABLES IN SCHEMA lab;",
+        "ALTER PUBLICATION telemetry ADD TABLE lab.readings WHERE (id > 0);",
+    ] {
+        support::assert_unsupported(source);
+    }
+}
+
 use semblock::{FormatOptions, format_sql, validate_equivalent};
 use support::{assert_sql_layout_only, assert_unsupported};
 

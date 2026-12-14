@@ -10,7 +10,8 @@ use crate::formatter::ownership::{
     ViewCheckSpec, ViewSpec,
 };
 use crate::formatter::tokens::{
-    is_join_start, is_query_clause_start, next_non_comment, previous_non_comment,
+    is_join_start, is_query_clause_start, next_non_comment, outside_case_indices,
+    previous_non_comment,
 };
 
 pub(super) fn bind_body_start(
@@ -260,7 +261,90 @@ pub(super) fn bind_utility(
             ));
         }
     }
+    let mut publication_columns = Vec::new();
     let (clauses, identifier_tokens) = match kind {
+        UtilityStatementKind::AlterPublicationTables {
+            action,
+            ref columns,
+        } => {
+            use crate::formatter::ownership::PublicationTableAction;
+            let significant = (statement.range.start..statement.range.end)
+                .filter(|&index| !tokens[index].is_comment())
+                .collect::<Vec<_>>();
+            let [_, publication, name, verb, table, ..] = significant.as_slice() else {
+                return Err(FormatDiagnostic::Ownership(
+                    "incomplete ALTER PUBLICATION header".into(),
+                ));
+            };
+            let expected = match action {
+                PublicationTableAction::Add => Token::AddP,
+                PublicationTableAction::Drop => Token::Drop,
+            };
+            if tokens[*publication].kind != Token::Publication
+                || tokens[*verb].kind != expected
+                || tokens[*table].kind != Token::Table
+            {
+                return Err(FormatDiagnostic::Ownership(
+                    "ALTER PUBLICATION header or table count disagrees with AST".into(),
+                ));
+            }
+            let depth = statement.base_depth;
+            let targets = split_item_ranges(
+                tokens,
+                structure.depths(),
+                table + 1,
+                statement.range.end,
+                depth,
+            )?;
+            require_count(
+                "ALTER PUBLICATION",
+                "table count",
+                targets.len(),
+                columns.len(),
+            )?;
+            let mut identifiers = vec![*name];
+            let mut grammar = vec![*publication, *table];
+            for (target, columns) in targets.into_iter().zip(columns) {
+                let open = find_kind(
+                    tokens,
+                    structure.depths(),
+                    target.start,
+                    target.end,
+                    depth,
+                    Token::Ascii40,
+                );
+                require_presence(
+                    "ALTER PUBLICATION",
+                    "table column list",
+                    open.is_some(),
+                    !columns.is_empty(),
+                )?;
+                identifiers.extend((target.start..open.unwrap_or(target.end)).filter(|&index| {
+                    !tokens[index].is_comment()
+                        && !matches!(tokens[index].kind, Token::Ascii46 | Token::Ascii42)
+                }));
+                if let Some(open) = open {
+                    grammar.push(open);
+                    let close = structure
+                        .matching_parenthesis(open)
+                        .filter(|&close| close < target.end)
+                        .ok_or_else(|| {
+                            FormatDiagnostic::Ownership("unclosed publication column list".into())
+                        })?;
+                    identifiers.extend(bind_parenthesized_names(
+                        tokens,
+                        structure,
+                        open,
+                        columns,
+                        "ALTER PUBLICATION",
+                    )?);
+                    let items =
+                        split_item_ranges(tokens, structure.depths(), open + 1, close, depth + 1)?;
+                    publication_columns.push((TokenRange::new(target.start, close + 1)?, items));
+                }
+            }
+            (grammar, identifiers)
+        }
         UtilityStatementKind::CreateSequence(spec) => (
             super::migration_ddl::bind_sequence(
                 tokens,
@@ -334,6 +418,7 @@ pub(super) fn bind_utility(
         clauses,
         identifier_tokens,
         lock,
+        publication_columns,
     })
 }
 
@@ -535,28 +620,23 @@ pub(super) fn bind_materialized_view(
     let depths = structure.depths();
     let base_depth = statement.base_depth;
     let end = statement.range.end;
-    let materialized = find_kind(
-        tokens,
-        depths,
-        body_start + 1,
-        end,
-        base_depth,
-        Token::Materialized,
-    )
-    .ok_or_else(|| {
-        FormatDiagnostic::Ownership("CREATE MATERIALIZED VIEW has no MATERIALIZED token".into())
-    })?;
-    let view = find_kind(
-        tokens,
-        depths,
-        materialized + 1,
-        end,
-        base_depth,
-        Token::View,
-    )
-    .ok_or_else(|| {
-        FormatDiagnostic::Ownership("CREATE MATERIALIZED VIEW has no VIEW token".into())
-    })?;
+    let table_as = matches!(statement.spec, StatementSpec::CreateTableAs(_));
+    let header_kind = if table_as {
+        Token::Table
+    } else {
+        Token::Materialized
+    };
+    let header = find_kind(tokens, depths, body_start + 1, end, base_depth, header_kind)
+        .ok_or_else(|| {
+            FormatDiagnostic::Ownership("CREATE AS has no relation kind token".into())
+        })?;
+    let view = if table_as {
+        header
+    } else {
+        find_kind(tokens, depths, header + 1, end, base_depth, Token::View).ok_or_else(|| {
+            FormatDiagnostic::Ownership("CREATE MATERIALIZED VIEW has no VIEW token".into())
+        })?
+    };
     require_presence(
         "CREATE MATERIALIZED VIEW",
         "IF NOT EXISTS clause",
@@ -574,6 +654,29 @@ pub(super) fn bind_materialized_view(
         find_kind(tokens, depths, view + 1, end, base_depth, Token::As).ok_or_else(|| {
             FormatDiagnostic::Ownership("CREATE MATERIALIZED VIEW has no AS clause".into())
         })?;
+    use pg_query::protobuf::OnCommitAction;
+    let on_commit: &[Token] = match spec.on_commit {
+        OnCommitAction::OncommitNoop => &[],
+        OnCommitAction::OncommitDrop => &[Token::On, Token::Commit, Token::Drop],
+        OnCommitAction::OncommitDeleteRows => {
+            &[Token::On, Token::Commit, Token::DeleteP, Token::Rows]
+        }
+        OnCommitAction::OncommitPreserveRows => {
+            &[Token::On, Token::Commit, Token::Preserve, Token::Rows]
+        }
+        OnCommitAction::Undefined => {
+            return Err(FormatDiagnostic::Ownership(
+                "unknown CREATE AS ON COMMIT mode".into(),
+            ));
+        }
+    };
+    if !on_commit.is_empty()
+        && !has_sequence(tokens, depths, view + 1, as_index, base_depth, on_commit)
+    {
+        return Err(FormatDiagnostic::Ownership(
+            "CREATE TABLE AS ON COMMIT clause disagrees with the validated AST shape".into(),
+        ));
+    }
     let query_start = bind_view_query_start(tokens, as_index, end)?;
     let data_clause = (query_start + 1..end).rev().find(|index| {
         depths[*index] == base_depth
@@ -919,6 +1022,22 @@ pub(super) fn bind_create_table(
         spec.options > 0,
     )?;
 
+    let partition_key_open = clauses
+        .iter()
+        .copied()
+        .find(|&index| tokens[index].kind == Token::Partition)
+        .and_then(|partition| next_non_comment(tokens, partition))
+        .filter(|&by| tokens[by].kind == Token::By)
+        .and_then(|by| next_non_comment(tokens, by))
+        .and_then(|strategy| next_non_comment(tokens, strategy))
+        .filter(|&open| open < end && tokens[open].kind == Token::Ascii40);
+    require_presence(
+        "CREATE TABLE",
+        "partition key list",
+        partition_key_open.is_some(),
+        spec.has_partition_spec,
+    )?;
+
     Ok(CreateTableBlock {
         span: TokenSpan {
             start: statement.range.start,
@@ -932,6 +1051,7 @@ pub(super) fn bind_create_table(
         identifier_tokens,
         grammar_tokens: (body_start..table)
             .filter(|index| tokens[*index].kind == Token::Global)
+            .chain(partition_key_open)
             .collect(),
     })
 }
@@ -2007,7 +2127,12 @@ pub(super) fn bind_merge(
         Token::Using,
     )
     .ok_or_else(|| FormatDiagnostic::Ownership("supported MERGE has no USING clause".into()))?;
-    let first_when = find_kind(tokens, depths, using + 1, boundary, base_depth, Token::When)
+    let branch_starts = outside_case_indices(tokens, using + 1, boundary)
+        .filter(|&index| depths[index] == base_depth && tokens[index].kind == Token::When)
+        .collect::<Vec<_>>();
+    let first_when = branch_starts
+        .first()
+        .copied()
         .ok_or_else(|| FormatDiagnostic::Ownership("supported MERGE has no WHEN branch".into()))?;
     let on = (using + 1..first_when)
         .rev()
@@ -2023,23 +2148,16 @@ pub(super) fn bind_merge(
         "MERGE USING",
     )?;
 
-    let branch_starts = (first_when..boundary)
-        .filter(|index| depths[*index] == base_depth && tokens[*index].kind == Token::When)
-        .collect::<Vec<_>>();
     let mut branches = Vec::with_capacity(branch_starts.len());
     for (position, start) in branch_starts.iter().copied().enumerate() {
         let branch_end = branch_starts.get(position + 1).copied().unwrap_or(boundary);
-        let then = find_kind(
-            tokens,
-            depths,
-            start + 1,
-            branch_end,
-            base_depth,
-            Token::Then,
-        )
-        .ok_or_else(|| FormatDiagnostic::Ownership("MERGE branch has no THEN".into()))?;
+        let then = outside_case_indices(tokens, start + 1, branch_end)
+            .find(|&index| depths[index] == base_depth && tokens[index].kind == Token::Then)
+            .ok_or_else(|| FormatDiagnostic::Ownership("MERGE branch has no THEN".into()))?;
         let condition = find_kind(tokens, depths, start + 1, then, base_depth, Token::And);
-        let action_start = then + 1;
+        let action_start = next_non_comment(tokens, then)
+            .filter(|&index| index < branch_end)
+            .ok_or_else(|| FormatDiagnostic::Ownership("MERGE branch has no action".into()))?;
         let action = match tokens.get(action_start).map(|token| token.kind) {
             Some(Token::DeleteP) => MergeAction::Delete,
             Some(Token::Update) => MergeAction::Update {
@@ -2099,9 +2217,9 @@ pub(super) fn bind_merge(
                 }
             }
             Some(Token::Do)
-                if tokens
-                    .get(action_start + 1)
-                    .is_some_and(|token| token.kind == Token::Nothing) =>
+                if next_non_comment(tokens, action_start).is_some_and(|index| {
+                    index < branch_end && tokens[index].kind == Token::Nothing
+                }) =>
             {
                 MergeAction::Nothing
             }

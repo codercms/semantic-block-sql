@@ -4,6 +4,32 @@ use semblock::{FormatOptions, Severity, UnsupportedPolicy, validate_equivalent};
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+#[test]
+fn strict_mode_still_formats_fixable_rust_sql() {
+    let options = FormatOptions {
+        unsupported_policy: UnsupportedPolicy::Error,
+        ..Default::default()
+    };
+    let source = "fn run() { sqlx::query(\"select 1;\"); }";
+    let result = format_source(source, Language::Rust, &options, &GoConfig::default()).unwrap();
+    assert!(result.output.contains("SELECT 1;"), "{result:?}");
+}
+
+#[test]
+fn malformed_rust_reports_the_error_location() {
+    let result = stdin_fmt("fn main() {\n    let value = ;\n}\n");
+    assert!(!result.status.success());
+    let error = String::from_utf8(result.stderr).unwrap();
+    assert!(
+        error.contains("Rust parse failed at 2:") && error.contains("bytes "),
+        "{error}"
+    );
+    assert!(
+        error.contains("missing") || error.contains("unexpected"),
+        "{error}"
+    );
+}
+
 fn format(source: &str) -> semblock::source::FormattedSource {
     format_source(
         source,

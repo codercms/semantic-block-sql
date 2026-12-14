@@ -4,6 +4,23 @@ use semblock::FormatOptions;
 use support::assert_sql_with as assert_format;
 
 #[test]
+fn merge_branch_ownership_respects_case_and_action_comments() {
+    let source = "merge into bins t using incoming s on t.code = s.code when matched and case when s.enabled then true else false end then -- preserve\n update set quantity = case when s.quantity > 0 then s.quantity else 0 end when not matched then do /* keep */ nothing;";
+    let options = FormatOptions::default();
+    let result = semblock::format_sql(source, &options).unwrap();
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    assert!(
+        result.diagnostics.iter().all(|d| d.fix_available),
+        "{:?}",
+        result.diagnostics
+    );
+    assert_ne!(source, result.output);
+    assert!(result.output.contains("-- preserve"));
+    assert!(result.output.contains("/* keep */"));
+    assert_format(source, &result.output, &options);
+}
+
+#[test]
 fn standalone_and_merge_actions_share_expanded_lists() {
     let merge = "MERGE INTO bins t\nUSING incoming s ON t.code = s.code\n\n";
     let options = FormatOptions::default();

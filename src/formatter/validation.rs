@@ -741,6 +741,13 @@ fn validate_statement(raw: &RawStmt) -> Result<StatementSpec, &'static str> {
         }
         NodeEnum::ViewStmt(view) => Ok(StatementSpec::View(validate_view(view)?)),
         NodeEnum::CreateTableAsStmt(create)
+            if ObjectType::try_from(create.objtype) == Ok(ObjectType::ObjectTable) =>
+        {
+            Ok(StatementSpec::CreateTableAs(validate_materialized_view(
+                create,
+            )?))
+        }
+        NodeEnum::CreateTableAsStmt(create)
             if ObjectType::try_from(create.objtype).unwrap_or(ObjectType::Undefined)
                 == ObjectType::ObjectMatview =>
         {
@@ -1018,6 +1025,60 @@ fn validate_statement(raw: &RawStmt) -> Result<StatementSpec, &'static str> {
             }
             validate_def_elements(&statement.options, "ALTER SEQUENCE option")?;
             Ok(StatementSpec::Utility(UtilityStatementKind::AlterSequence))
+        }
+        NodeEnum::AlterPublicationStmt(statement) => {
+            use super::ownership::PublicationTableAction;
+            use pg_query::protobuf::{AlterPublicationAction, PublicationObjSpecType};
+            let action = match AlterPublicationAction::try_from(statement.action) {
+                Ok(AlterPublicationAction::ApAddObjects) => PublicationTableAction::Add,
+                Ok(AlterPublicationAction::ApDropObjects) => PublicationTableAction::Drop,
+                _ => return Err("unreviewed ALTER PUBLICATION action"),
+            };
+            if statement.pubname.is_empty()
+                || statement.for_all_tables
+                || !statement.options.is_empty()
+                || statement.pubobjects.is_empty()
+            {
+                return Err("unreviewed ALTER PUBLICATION target or options");
+            }
+            let mut columns = Vec::with_capacity(statement.pubobjects.len());
+            for (index, object) in statement.pubobjects.iter().enumerate() {
+                let Some(NodeEnum::PublicationObjSpec(object)) = object.node.as_ref() else {
+                    return Err("unreviewed publication object");
+                };
+                let mode = PublicationObjSpecType::try_from(object.pubobjtype);
+                if mode != Ok(PublicationObjSpecType::PublicationobjTable)
+                    && !(index > 0
+                        && mode == Ok(PublicationObjSpecType::PublicationobjContinuation))
+                {
+                    return Err("unreviewed publication object kind");
+                }
+                if let Some(table) = &object.pubtable {
+                    if table.relation.as_ref().is_none_or(|relation| !relation.inh)
+                        || table.where_clause.is_some()
+                        || (action == PublicationTableAction::Drop && !table.columns.is_empty())
+                    {
+                        return Err("unreviewed publication table options");
+                    }
+                    columns.push(
+                        table
+                            .columns
+                            .iter()
+                            .map(|column| match column.node.as_ref() {
+                                Some(NodeEnum::String(name)) => Ok(name.sval.clone()),
+                                _ => Err("unrecognized publication column name"),
+                            })
+                            .collect::<Result<Vec<_>, _>>()?,
+                    );
+                } else if index == 0 || object.name.is_empty() {
+                    return Err("publication table name is missing");
+                } else {
+                    columns.push(Vec::new());
+                }
+            }
+            Ok(StatementSpec::Utility(
+                UtilityStatementKind::AlterPublicationTables { action, columns },
+            ))
         }
         NodeEnum::RenameStmt(statement) => {
             validate_rename(statement)?;
@@ -1632,17 +1693,33 @@ fn validate_materialized_view(
     if !relation.inh {
         return Err("CREATE MATERIALIZED VIEW ONLY relation");
     }
+    if ObjectType::try_from(create.objtype) == Ok(ObjectType::ObjectTable)
+        && (!into.col_names.is_empty()
+            || !into.options.is_empty()
+            || !into.access_method.is_empty()
+            || !into.table_space_name.is_empty())
+    {
+        return Err("unreviewed CREATE TABLE AS target options");
+    }
     for alias in &into.col_names {
         if !matches!(alias.node.as_ref(), Some(NodeEnum::String(_))) {
             return Err("unrecognized materialized-view column alias");
         }
     }
     validate_def_elements(&into.options, "materialized-view option")?;
-    if OnCommitAction::try_from(into.on_commit).unwrap_or(OnCommitAction::Undefined)
-        != OnCommitAction::OncommitNoop
-    {
-        return Err("materialized-view ON COMMIT clause");
-    }
+    let on_commit = match OnCommitAction::try_from(into.on_commit) {
+        Ok(OnCommitAction::OncommitNoop) => OnCommitAction::OncommitNoop,
+        Ok(
+            action @ (OnCommitAction::OncommitDrop
+            | OnCommitAction::OncommitDeleteRows
+            | OnCommitAction::OncommitPreserveRows),
+        ) if ObjectType::try_from(create.objtype) == Ok(ObjectType::ObjectTable)
+            && relation.relpersistence == "t" =>
+        {
+            action
+        }
+        _ => return Err("ON COMMIT requires a temporary CREATE TABLE AS target"),
+    };
     if into.view_query.is_some() {
         return Err("transformed materialized-view query");
     }
@@ -1663,6 +1740,7 @@ fn validate_materialized_view(
     )?;
     Ok(MaterializedViewSpec {
         if_not_exists: create.if_not_exists,
+        on_commit,
         aliases: into.col_names.len(),
         options: into.options.len(),
         has_access_method: !into.access_method.is_empty(),

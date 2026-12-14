@@ -25,6 +25,8 @@ pub enum RustError {
     Parser(String),
     #[error("Rust parse failed")]
     Parse,
+    #[error(transparent)]
+    Syntax(#[from] super::HostSyntaxError),
     #[error("invalid or misplaced Rust directive at line {line}: {message}")]
     Directive { line: usize, message: String },
     #[error("invalid Rust string literal at line {line}: {message}")]
@@ -60,7 +62,7 @@ pub fn format_rust_source(
     options: &FormatOptions,
     config: &RustConfig,
 ) -> Result<FormattedRust, RustError> {
-    let tree = parse_rust(source)?;
+    let tree = parse_rust(source, "Rust parse failed")?;
     let mut candidates = Vec::new();
     let mut directives = Vec::new();
     collect(tree.root_node(), source, &mut candidates, &mut directives)?;
@@ -183,7 +185,9 @@ pub fn format_rust_source(
         ));
     }
     let strict_failure = options.unsupported_policy == UnsupportedPolicy::Error
-        && diagnostics.iter().any(|d| d.severity == Severity::Error);
+        && diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error && !d.fix_available);
     let mut output = source.to_owned();
     if !strict_failure {
         replacements.sort_by_key(|(range, _)| range.start);
@@ -191,7 +195,10 @@ pub fn format_rust_source(
             output.replace_range(range, &text);
         }
     }
-    parse_rust(&output).map_err(|_| RustError::Reparse)?;
+    parse_rust(&output, "rewritten Rust source does not parse").map_err(|error| match error {
+        RustError::Parse => RustError::Reparse,
+        other => other,
+    })?;
     Ok(FormattedRust {
         output,
         warnings,
@@ -199,14 +206,14 @@ pub fn format_rust_source(
     })
 }
 
-fn parse_rust(source: &str) -> Result<Tree, RustError> {
+fn parse_rust(source: &str, stage: &'static str) -> Result<Tree, RustError> {
     let mut parser = Parser::new();
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .map_err(|error| RustError::Parser(error.to_string()))?;
     let tree = parser.parse(source, None).ok_or(RustError::Parse)?;
     if tree.root_node().has_error() {
-        return Err(RustError::Parse);
+        return Err(super::syntax_error(source, tree.root_node(), stage).into());
     }
     Ok(tree)
 }

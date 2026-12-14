@@ -9,7 +9,7 @@ use super::layout_ir::{
 };
 use super::ownership::SupportedDocument;
 use super::structure::TokenStructure;
-use super::tokens::{SqlToken, TokenRole, is_join_start, tokenize};
+use super::tokens::{SqlToken, TokenRole, is_join_start, outside_case_indices, tokenize};
 use super::{
     FormatDiagnostic, FormatOptions, FormatWarning, INDENT_WIDTH, NotEqualPolicy, SemicolonPolicy,
     SourceRange,
@@ -416,6 +416,7 @@ pub(super) fn format(
     }
     plan_expression_comment_continuations(&tokens, &expression_ranges, &mut plan);
     plan_case_result_boundaries(&context, &expression_ranges, &mut plan);
+    plan_select_arithmetic(&context, &expression_ranges, &mut plan);
     plan_ctes(&tokens, depths, layout.with_blocks(), &mut plan);
 
     let terminal_semicolon = terminal_semicolon_plan(&tokens, options.semicolon_policy);
@@ -477,7 +478,7 @@ fn render_plan(
             writer.newline(lines, plan.indent_for(index, depths[index]));
         }
 
-        if needs_space(tokens, previous_index, index) {
+        if needs_space(tokens, previous_index, index, options) {
             writer.space();
         }
         writer.write(&render_token(tokens, index, options));
@@ -1123,25 +1124,6 @@ fn predicate_has_authored_root_break(
         })
 }
 
-fn outside_case_indices<'a>(
-    tokens: &'a [SqlToken<'_>],
-    start: usize,
-    end: usize,
-) -> impl Iterator<Item = usize> + 'a {
-    let mut nested = 0usize;
-    (start..end).filter(move |&index| match tokens[index].kind {
-        Token::Case => {
-            nested += 1;
-            false
-        }
-        Token::EndP if nested > 0 => {
-            nested -= 1;
-            false
-        }
-        _ => nested == 0,
-    })
-}
-
 fn boolean_root_depth(
     tokens: &[SqlToken<'_>],
     depths: &[usize],
@@ -1421,6 +1403,72 @@ fn plan_booleans(
     }
 }
 
+fn plan_select_arithmetic(
+    context: &PlanningContext<'_, '_>,
+    expressions: &[ExpressionRange],
+    plan: &mut LayoutPlan,
+) {
+    let tokens = context.tokens;
+    for target in expressions
+        .iter()
+        .filter(|range| range.kind == ExpressionOwnerKind::SelectTarget)
+    {
+        let end = if tokens
+            .get(target.end)
+            .is_some_and(|token| token.kind == Token::As)
+        {
+            super::tokens::next_non_comment(tokens, target.end)
+                .map_or(target.end, |alias| alias + 1)
+        } else {
+            target.end
+        };
+        let end = end
+            + usize::from(
+                tokens
+                    .get(end)
+                    .is_some_and(|t| matches!(t.kind, Token::Ascii44 | Token::Ascii59)),
+            );
+        let start = plan.line_start(target.start);
+        let indent = plan.line_indent_for(start, target.root_indent) + 1;
+        let mut operators = outside_case_indices(tokens, target.start + 1, target.end)
+            .filter(|&index| {
+                context.depths[index] == target.base_depth
+                    && matches!(tokens[index].kind, Token::Ascii43 | Token::Ascii45)
+                    && !tokens[index + 1].is_comment()
+                    && (tokens[index - 1].role == TokenRole::Identifier
+                        || matches!(
+                            tokens[index - 1].kind,
+                            Token::Ident
+                                | Token::Iconst
+                                | Token::Fconst
+                                | Token::Param
+                                | Token::Ascii41
+                                | Token::Ascii93
+                        ))
+            })
+            .peekable();
+        while let Some(index) = operators.next() {
+            let operand_end = operators.peek().copied().unwrap_or(end);
+            let line_end = plan
+                .before
+                .range(index + 1..operand_end)
+                .next()
+                .map_or(operand_end, |(&next, _)| next);
+            if plan.line_start(index) < index
+                && plan.line_width_through(
+                    tokens,
+                    index,
+                    line_end,
+                    target.root_indent,
+                    context.options,
+                ) > context.options.hard_line_width
+            {
+                plan.break_before(index, 1, indent);
+            }
+        }
+    }
+}
+
 fn plan_case_result_boundaries(
     context: &PlanningContext<'_, '_>,
     expressions: &[ExpressionRange],
@@ -1432,9 +1480,34 @@ fn plan_case_result_boundaries(
         .iter()
         .filter(|range| range.kind == ExpressionOwnerKind::CaseResult)
     {
+        let case_start = (result.start..result.end)
+            .find(|&index| !tokens[index].is_comment() && tokens[index].kind != Token::Ascii40);
+        let nested_case = case_start
+            .and_then(|start| {
+                context
+                    .cases
+                    .binary_search_by_key(&start, |case| case.start)
+                    .ok()
+            })
+            .map(|index| &context.cases[index])
+            .filter(|case| case.expanded && case.end < result.end);
         let Some((&line_start, line_break)) = plan.before.range(..=result.start).next_back() else {
             continue;
         };
+        if let Some(case) = nested_case
+            && let Some(closing_break) = plan.before.get(&case.end)
+        {
+            let branch_indent =
+                plan.line_indent_for(plan.line_start(result.start - 1), result.root_indent);
+            let lines = plan.before.get(&result.start).map_or(1, |line| line.lines);
+            plan.rebase_indents(
+                result.start..result.end,
+                closing_break.indent,
+                branch_indent + 1,
+            );
+            plan.break_before(result.start, lines, branch_indent + 1);
+            continue;
+        }
         if line_start == result.start {
             continue;
         }
@@ -1568,7 +1641,7 @@ fn range_is_unavoidably_over_hard(
     let mut width = indent * INDENT_WIDTH;
     let mut previous = None;
     for index in start..end {
-        if needs_space(tokens, previous, index) {
+        if needs_space(tokens, previous, index, options) {
             width += 1;
         }
         let token_width = render_token(tokens, index, options).chars().count();

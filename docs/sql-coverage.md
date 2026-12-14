@@ -202,6 +202,11 @@ Fixture-backed support includes:
   ALTER CONSTRAINT deferrability changes;
 - inherited-column options inside `CREATE TABLE ... PARTITION OF`;
 - `CREATE VIEW`, including CTE-led queries and wrapped set-operation branches;
+- `CREATE TABLE AS SELECT` with a plain target, including temporary tables,
+  CTEs (including recursive CTEs), and `WITH NO DATA`. Temporary targets
+  support `ON COMMIT DROP`, `ON COMMIT DELETE ROWS`, and
+  `ON COMMIT PRESERVE ROWS`. Explicit target column lists and storage options
+  remain outside this subset.
 - `CREATE MATERIALIZED VIEW`, including reviewed storage options, CTE-led
   queries, and wrapped set-operation branches with owned data clauses.
 
@@ -229,6 +234,12 @@ deferrability, and omission of referenced-column lists. Transition ROW aliases
 remain unsupported.
 
 ## Operational and migration statements
+
+`ALTER PUBLICATION ... ADD TABLE` and `DROP TABLE` support table lists,
+including schema-qualified and quoted names. `ADD TABLE` also supports per-table
+column lists. Publication settings, schema-wide actions, and row filters remain
+outside this subset. See `tests/utility_sql_coverage.rs` and
+`tests/coverage_publication_ctas.rs`.
 
 Routine drops and top-level rollback are exercised by
 `tests/migration_routine_utilities.rs`; named/output drop arguments, DROP ROUTINE,
@@ -325,6 +336,33 @@ Optional built-in type-alias preferences apply within already-supported syntax
 at parser-owned type locations and typed PL/pgSQL declarations. They do not
 expand SQL syntax coverage: unsupported statements remain byte-identical, and
 qualified, quoted, custom, and `float(p)` type names remain outside the rewrite.
+
+## psql meta-commands
+
+Set `[format] psql_meta_commands = true` to preserve reviewed standalone
+psql commands while formatting SQL around them. The setting defaults to
+`false`. A command must occupy its own physical line and follow an empty SQL
+buffer or PostgreSQL statements terminated by a semicolon.
+
+| Input | Expected behavior |
+| --- | --- |
+| `\echo start`, `\warn done`, or `\timing on` on its own line | Keep the command line verbatim and format neighboring SQL. |
+| `\set MODE 1` or `\unset MODE` | Keep the line verbatim without changing any variable. |
+| `\getenv flag APP_FLAG` or `\quit` | Keep the line verbatim without reading the environment or terminating formatting. |
+| `\if :MODE`, nested `\if`, `\elif`, `\else`, and `\endif` | Keep directive lines verbatim and format SQL in every branch without evaluating conditions. |
+| A duplicate `\else`, `\elif` after `\else`, or unmatched `\if` or `\endif` | Preserve the entire file and report `syntax.psql_conditional` at the offending command. |
+| `select 1;` followed by `\echo done` | Emit `SELECT 1;` and retain the semicolon even with the omit policy. |
+| One pending `select 1 AS enabled` followed by standalone `\gset` or `\gset flags_` | Format the SELECT, preserve the command, and keep the semicolon absent even with the require policy. |
+| `select 1` followed by `\echo pending`, or an empty buffer followed by `\gset` | Preserve the entire file and report a parse failure. |
+| `\i`, `\ir`, inline or chained commands, and backtick substitution | Outside the reviewed subset. Unrecognized input remains unchanged. |
+| Command-like lines inside strings, comments, and `COPY FROM STDIN` data | Keep them as SQL text or data. Semblock does not split at those lines. |
+
+Semblock never executes commands or performs variable substitution. SQL before
+a command must parse natively to establish the boundary. A command after a
+`COPY FROM STDIN` payload is outside the supported subset. For `\gset`,
+only one pending native `SELECT` and an optional plain ASCII
+alphanumeric/underscore prefix are covered. See
+`tests/psql_meta_commands.rs` for exact output and error cases.
 
 ## Known unsupported boundaries
 

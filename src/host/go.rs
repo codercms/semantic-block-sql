@@ -38,6 +38,8 @@ pub enum GoError {
     Parser(String),
     #[error("Go parse failed")]
     Parse,
+    #[error(transparent)]
+    Syntax(#[from] super::HostSyntaxError),
     #[error("misplaced Go directive {directive} at line {line}")]
     MisplacedDirective { directive: String, line: usize },
     #[error("conflicting semblock:ignore and SQL marker at line {line}")]
@@ -174,7 +176,7 @@ pub fn format_go_source(
     let tree = parse_go(source)?;
     let root = tree.root_node();
     if root.has_error() {
-        return Err(GoError::Parse);
+        return Err(super::syntax_error(source, root, "Go parse failed").into());
     }
 
     let mut expressions = Vec::new();
@@ -406,7 +408,7 @@ pub fn format_go_source(
     let strict_unsupported = options.unsupported_policy == UnsupportedPolicy::Error
         && diagnostics
             .iter()
-            .any(|diagnostic| diagnostic.severity == Severity::Error);
+            .any(|diagnostic| diagnostic.severity == Severity::Error && !diagnostic.fix_available);
     let mut output = source.to_string();
     if !strict_unsupported {
         for replacement in replacements.iter().rev() {
@@ -416,7 +418,12 @@ pub fn format_go_source(
 
     let reparsed = parse_go(&output)?;
     if reparsed.root_node().has_error() {
-        return Err(GoError::Reparse);
+        return Err(super::syntax_error(
+            &output,
+            reparsed.root_node(),
+            "rewritten Go source does not parse",
+        )
+        .into());
     }
     Ok(FormattedGo {
         output,

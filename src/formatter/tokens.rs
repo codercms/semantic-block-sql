@@ -228,6 +228,25 @@ pub(super) fn tokenize(source: &str) -> Result<Vec<SqlToken<'_>>, FormatDiagnost
     Ok(result)
 }
 
+pub(super) fn outside_case_indices<'a>(
+    tokens: &'a [SqlToken<'_>],
+    start: usize,
+    end: usize,
+) -> impl Iterator<Item = usize> + 'a {
+    let mut nested = 0usize;
+    (start..end).filter(move |&index| match tokens[index].kind {
+        Token::Case => {
+            nested += 1;
+            false
+        }
+        Token::EndP if nested > 0 => {
+            nested -= 1;
+            false
+        }
+        _ => nested == 0,
+    })
+}
+
 #[cfg(test)]
 mod comment_whitespace_tests {
     use super::*;

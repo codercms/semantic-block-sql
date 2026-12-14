@@ -442,7 +442,9 @@ END
 A complete short `CASE` may remain inline.
 When a branch result has an expanded argument list, place the result on a
 continuation line below `THEN` or `ELSE` and indent the arguments relative to
-their call. Keep compact results inline when they fit.
+their call. An expanded nested `CASE` starts on the same continuation tier.
+Its branches indent one tier further and its `END` aligns with its `CASE`.
+Keep compact results inline when they fit.
 
 ### 13.3 CTEs
 
@@ -472,6 +474,33 @@ Preserve parentheses and operation precedence.
 - In `INSERT INTO ... VALUES`, attach `VALUES` to the closing line of an
   expanded target column list when no comment, blank line, or clause intervenes.
   Keep the existing row layout after `VALUES`.
+
+### Named SQL bindings
+
+With `[format] colon_named_args = true` (default `false`), retry SQL that
+fails native parsing with temporary positional parameters for `:name` in
+reviewed expression positions. Do not reinterpret native PostgreSQL syntax,
+including array subscripts or SQL/JSON key separators. Preserve each
+placeholder's spelling, and retain the original parse error if the adaptation
+does not parse.
+
+With `[format] pgx_named_args = true` (default `false`), preserve the original
+adjacency and spelling of a standalone `@` operator followed immediately by
+an ASCII bind name. PostgreSQL still parses and validates the operator and its
+operand. Do not join a spaced operator to its operand or reinterpret a
+multi-character operator.
+
+With `[format] psql_meta_commands = true` (default `false`), preserve
+standalone `\echo`, `\warn`, `\timing`, `\set`, `\unset`, `\getenv`, `\quit`, and
+`\if`/`\elif`/`\else`/`\endif` lines at verified SQL statement boundaries.
+Check conditional nesting and format every branch without evaluating conditions.
+Malformed blocks leave the document unchanged with a located diagnostic.
+A standalone `\gset` with an optional plain ASCII alphanumeric/underscore
+prefix may terminate exactly one pending native `SELECT` without `INTO`.
+Other commands with pending SQL are outside this mode. Preserve terminating
+semicolons before ordinary commands and the absence of a semicolon before
+`\gset` regardless of the semicolon policy. Do not execute commands, expand
+variables, or scan COPY payloads for commands.
 
 ### 13.6 `ON CONFLICT`
 

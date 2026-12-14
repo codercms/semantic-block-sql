@@ -338,11 +338,13 @@ fn sqlx_compilation_queries_and_offline_metadata_reuse_go_sql() {
             Language::Go,
         ));
     }
-    // Reuse the scalar SQL from the first Go expression-context regression.
+    // Select the expression-context fixture, regardless of test order.
     let source = decoded_literals(include_str!("go_string_coverage.rs"), Language::Rust)
         .into_iter()
-        .find(|source| source.starts_with("package "))
-        .unwrap();
+        .find(|source| {
+            source.starts_with("package ") && source.contains("func run(ctx context.Context)")
+        })
+        .expect("Go expression-context fixture");
     go_sql.extend(decoded_literals(&source, Language::Go));
     let root = Path::new("tests/fixtures/rust-sqlx-project");
     let input = decoded_literals(

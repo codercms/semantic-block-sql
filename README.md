@@ -271,7 +271,24 @@ See the [user guide](docs/user-guide.md#go-source) for supported Go expression s
 semblock init
 ```
 
-Common settings:
+### Named SQL bindings
+
+Enable the syntax used by your named-binding layer:
+
+```toml
+[format]
+colon_named_args = true # Allow :name in reviewed SQL expression positions.
+pgx_named_args = true   # Preserve adjacent @name spellings for pgx.
+```
+
+Both settings default to `false` and apply to standalone SQL and embedded
+SQL literals. A `.sql` file loaded via Go's `//go:embed` uses the same setting
+when semblock formats that file. PostgreSQL syntax takes precedence. For
+example, `samples[:upper]` remains a slice and `@ name` stays spaced.
+The pgx setting preserves the spelling and adjacency of `@name` in SQL that
+PostgreSQL can parse. Semblock does not perform runtime binding.
+
+### Common settings
 
 ```toml
 [format]

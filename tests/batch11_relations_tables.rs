@@ -91,7 +91,7 @@ fn unreviewed_relation_and_table_neighbors_remain_fail_safe() {
     for source in [
         "SELECT * FROM XMLTABLE('/items/item' PASSING payload COLUMNS id bigint PATH '@id') AS item;",
         "CREATE TABLE copied (LIKE source INCLUDING ALL);",
-        "CREATE TABLE copied AS SELECT id FROM items;",
+        "CREATE TABLE copied (id) AS SELECT id FROM items;",
     ] {
         let result = format_sql_result(source, &FormatOptions::default());
         assert_eq!(result.output, source, "{source}");

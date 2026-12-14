@@ -1,6 +1,22 @@
 mod support;
 
 #[test]
+fn expanded_nested_cases_indent_under_then_and_else() {
+    support::assert_sql(
+        "SELECT label, CASE WHEN enabled THEN CASE WHEN measured > baseline THEN measured WHEN measured IS NULL THEN fallback ELSE baseline END ELSE CASE WHEN cached THEN previous WHEN retry THEN pending ELSE fallback END END AS reading FROM sensors;",
+        "SELECT\n    label,\n    CASE\n        WHEN enabled THEN\n            CASE\n                WHEN measured > baseline THEN measured\n                WHEN measured IS NULL THEN fallback\n                ELSE baseline\n            END\n        ELSE\n            CASE\n                WHEN cached THEN previous\n                WHEN retry THEN pending\n                ELSE fallback\n            END\n    END AS reading\nFROM sensors;",
+    );
+    support::assert_sql(
+        "SELECT label, CASE WHEN enabled THEN CASE WHEN cached THEN previous ELSE fallback END ELSE baseline END AS reading FROM sensors;",
+        "SELECT\n    label,\n    CASE\n        WHEN enabled THEN CASE WHEN cached THEN previous ELSE fallback END\n        ELSE baseline\n    END AS reading\nFROM sensors;",
+    );
+    support::assert_sql(
+        "SELECT label, CASE WHEN enabled THEN -- fallback policy\n(CASE WHEN cached THEN previous WHEN retry THEN pending ELSE fallback END) ELSE baseline END AS reading FROM sensors;",
+        "SELECT\n    label,\n    CASE\n        WHEN enabled THEN -- fallback policy\n            (CASE\n                WHEN cached THEN previous\n                WHEN retry THEN pending\n                ELSE fallback\n            END)\n        ELSE baseline\n    END AS reading\nFROM sensors;",
+    );
+}
+
+#[test]
 fn compact_case_owns_its_condition_inside_a_cte() {
     support::assert_sql(
         "WITH batch AS (\n    SELECT CASE WHEN p.image_path IS NULL AND (s.image).src IS NOT NULL THEN 'remote'::public.image_source ELSE p.image_src END AS image_src\n    FROM items p, staging s\n)\nSELECT * FROM batch;\n",

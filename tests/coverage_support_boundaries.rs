@@ -49,7 +49,7 @@ fn preserves_adjacent_valid_but_unreviewed_syntax_byte_identically() {
         ),
         (
             "CREATE TABLE AS",
-            "CREATE TABLE snapshot AS SELECT * FROM source;",
+            "CREATE TABLE snapshot (id) AS SELECT id FROM source;",
         ),
         (
             "publication DDL",

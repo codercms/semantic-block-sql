@@ -14,6 +14,12 @@ pub(in crate::formatter) fn render_token(
     let previous = index.checked_sub(1).map(|previous| &tokens[previous]);
     let next = tokens.get(index + 1);
 
+    if options.pgx_named_args
+        && previous.is_some_and(|previous| is_adjacent_pgx_name(previous, token))
+    {
+        return token.text.to_owned();
+    }
+
     if token.is_comment() {
         return normalize_comment_trailing_whitespace(token.text).into_owned();
     }
@@ -869,6 +875,7 @@ pub(in crate::formatter) fn needs_space(
     tokens: &[SqlToken<'_>],
     previous: Option<usize>,
     current: usize,
+    options: &FormatOptions,
 ) -> bool {
     let Some(previous_index) = previous else {
         return false;
@@ -876,6 +883,9 @@ pub(in crate::formatter) fn needs_space(
     let current_index = current;
     let previous = &tokens[previous_index];
     let current = &tokens[current_index];
+    if options.pgx_named_args && is_adjacent_pgx_name(previous, current) {
+        return false;
+    }
     if previous.kind == Token::SqlComment
         || (previous.kind == Token::CComment && current.line_breaks_before > 0)
     {
@@ -904,7 +914,7 @@ pub(in crate::formatter) fn needs_space(
     if current.kind == Token::Ascii40 && is_insert_target_list_open(tokens, current_index) {
         return true;
     }
-    if current.kind == Token::Ascii40 && is_ddl_list_open(tokens, current_index) {
+    if current.kind == Token::Ascii40 && current.role == TokenRole::GrammarKeyword {
         return true;
     }
     if current.kind == Token::Ascii40 && is_view_alias_list_open(tokens, current_index) {
@@ -923,6 +933,20 @@ pub(in crate::formatter) fn needs_space(
         return false;
     }
     true
+}
+
+fn is_adjacent_pgx_name(operator: &SqlToken<'_>, name: &SqlToken<'_>) -> bool {
+    operator.text == "@"
+        && operator.end == name.start
+        && name
+            .text
+            .as_bytes()
+            .first()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || *byte == b'_')
+        && name
+            .text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 fn is_view_alias_list_open(tokens: &[SqlToken<'_>], open: usize) -> bool {
@@ -950,36 +974,6 @@ fn is_view_alias_list_open(tokens: &[SqlToken<'_>], open: usize) -> bool {
         }
     }
     depth == 0 && create && view
-}
-
-fn is_ddl_list_open(tokens: &[SqlToken<'_>], open: usize) -> bool {
-    if tokens
-        .get(open)
-        .is_none_or(|token| token.kind != Token::Ascii40)
-    {
-        return false;
-    }
-    let statement_start = tokens[..open]
-        .iter()
-        .rposition(|token| token.kind == Token::Ascii59)
-        .map_or(0, |semicolon| semicolon + 1);
-    let mut depth = 0usize;
-    let mut create = false;
-    let mut table = false;
-    let mut index = false;
-    let mut on = false;
-    for token in &tokens[statement_start..open] {
-        match token.kind {
-            Token::Ascii40 | Token::Ascii91 => depth += 1,
-            Token::Ascii41 | Token::Ascii93 => depth = depth.saturating_sub(1),
-            Token::Create if depth == 0 => create = true,
-            Token::Table if depth == 0 => table = true,
-            Token::Index if depth == 0 => index = true,
-            Token::On if depth == 0 => on = true,
-            _ => {}
-        }
-    }
-    depth == 0 && create && (table || (index && on))
 }
 
 fn is_unary_sign(tokens: &[SqlToken<'_>], index: usize) -> bool {

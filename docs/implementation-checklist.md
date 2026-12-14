@@ -1,5 +1,22 @@
 # Durable implementation checklist
 
+## Nested CASE branch indentation
+
+- [x] Rebase expanded nested CASE expressions under THEN and ELSE. Cover
+  compact siblings, parentheses, comments, and repeat formatting with synthetic
+  fixtures.
+
+## Publication column lists and temporary CTAS
+
+- [x] Share spacing for bound table-definition, partition-key, index-key, and
+  publication column-list openers. Keep CTAS query calls on function spacing.
+- [x] Bind publication column names to the AST and format each list using the
+  shared list planner, preserving comments and authored groups.
+- [x] Verify all three temporary CTAS `ON COMMIT` modes against the AST and
+  keep the clause in the target header before `AS`.
+- [x] Cover the reviewed forms and adjacent unsupported forms with synthetic
+  fixtures. Verify strict formatting and clean rechecks on the reported files.
+
 ## Boolean/CASE idempotence correction (0.6.0)
 
 - [x] Reproduce compact CASE and mixed Boolean list failures with synthetic
@@ -2123,3 +2140,29 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
   preserve comment and blank boundaries, and bump the pending release to 0.8.0.
 
 - [x] Share VALUES boundary planning and verify paired INSERT/UPDATE and MERGE layouts.
+
+## SQL input extensions
+
+- [x] Report located Go input and rewrite parse errors with a synthetic regression.
+- [x] Reuse host syntax diagnostics for Rust and verify the CLI error output.
+- [x] Add opt-in colon bindings in reviewed expression positions, document
+  their configuration, and cover native syntax, COPY, and Go controls.
+- [x] Preserve pgx placeholder adjacency and spelling with a separate opt-in,
+  while retaining PostgreSQL operator parsing.
+- [x] Verify the bounded psql meta-command mode and document its coverage.
+- [x] Cover standalone variable and conditional commands, including nested
+  branches and located diagnostics for malformed blocks.
+- [x] Preserve standalone gset as the terminator of one pending SELECT,
+  including its optional plain prefix and a following conditional block.
+- [x] Preserve standalone getenv and quit lines in opt-in psql scripts.
+- [x] Report changed dollar-quoted routine bodies as concise layout diagnostics.
+- [x] Bind MERGE branch boundaries outside nested CASE and preserve action comments.
+- [x] Support plain ADD TABLE and DROP TABLE lists in ALTER PUBLICATION.
+- [x] Let strict Go and Rust formatting apply fixable changes while preserving
+  the whole file on unfixable errors.
+- [x] Select the SQLx Go parity fixture explicitly and bump to 0.9.0.
+- [ ] Run full CI for the 0.9.0 commit and prepare the minor release.
+
+- [x] Reuse materialized-view query layout for plain CREATE TABLE AS SELECT, including recursive CTEs.
+
+- [x] Break overlong SELECT arithmetic at owned additive boundaries; verify both corpus skips.

@@ -452,6 +452,7 @@ pub(super) struct UtilityBlock {
     pub clauses: Vec<usize>,
     pub identifier_tokens: Vec<usize>,
     pub lock: Option<LockBlock>,
+    pub publication_columns: Vec<(TokenRange, Vec<TokenRange>)>,
 }
 
 /// Exhaustive top-level layout dispatcher.
@@ -591,7 +592,7 @@ impl LayoutDocument {
                     }
                     StatementLayout::View(view)
                 }
-                StatementSpec::MaterializedView(spec) => {
+                StatementSpec::MaterializedView(spec) | StatementSpec::CreateTableAs(spec) => {
                     let view =
                         bind_materialized_view(tokens, structure, &statement, body_start, spec)?;
                     if spec.query.has_with {
@@ -617,9 +618,12 @@ impl LayoutDocument {
                 StatementSpec::AlterTable(spec) => StatementLayout::AlterTable(bind_alter_table(
                     tokens, structure, &statement, body_start, spec,
                 )?),
-                StatementSpec::Utility(kind) => {
-                    StatementLayout::Utility(bind_utility(tokens, structure, &statement, *kind)?)
-                }
+                StatementSpec::Utility(kind) => StatementLayout::Utility(bind_utility(
+                    tokens,
+                    structure,
+                    &statement,
+                    kind.clone(),
+                )?),
             });
             statement_index += 1;
         }
@@ -670,9 +674,22 @@ impl LayoutDocument {
             .flat_map(|statement| match statement {
                 StatementLayout::CreateTable(block) => block.grammar_tokens.as_slice(),
                 StatementLayout::AlterTable(block) => block.grammar_tokens.as_slice(),
+                StatementLayout::Utility(block)
+                    if matches!(
+                        block.kind,
+                        UtilityStatementKind::AlterPublicationTables { .. }
+                    ) =>
+                {
+                    block.clauses.as_slice()
+                }
                 _ => &[],
             })
             .copied()
+            .chain(statements.iter().filter_map(|statement| match statement {
+                StatementLayout::CreateTable(block) => block.open,
+                StatementLayout::CreateIndex(block) => Some(block.key_open),
+                _ => None,
+            }))
             .chain(document.ast_keywords().iter().copied())
             .collect();
 
