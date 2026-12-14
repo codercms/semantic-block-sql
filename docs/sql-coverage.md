@@ -337,12 +337,13 @@ buffer or PostgreSQL statements terminated by a semicolon.
 | --- | --- |
 | `\echo start`, `\warn done`, or `\timing on` on its own line | Keep the command line verbatim and format neighboring SQL. |
 | `\set MODE 1` or `\unset MODE` | Keep the line verbatim without changing any variable. |
+| `\getenv flag APP_FLAG` or `\quit` | Keep the line verbatim without reading the environment or terminating formatting. |
 | `\if :MODE`, nested `\if`, `\elif`, `\else`, and `\endif` | Keep directive lines verbatim and format SQL in every branch without evaluating conditions. |
 | A duplicate `\else`, `\elif` after `\else`, or unmatched `\if` or `\endif` | Preserve the entire file and report `syntax.psql_conditional` at the offending command. |
 | `select 1;` followed by `\echo done` | Emit `SELECT 1;` and retain the semicolon even with the omit policy. |
 | One pending `select 1 AS enabled` followed by standalone `\gset` or `\gset flags_` | Format the SELECT, preserve the command, and keep the semicolon absent even with the require policy. |
 | `select 1` followed by `\echo pending`, or an empty buffer followed by `\gset` | Preserve the entire file and report a parse failure. |
-| `\i`, inline or chained commands, and backtick substitution | Outside the reviewed subset. Unrecognized input remains unchanged. |
+| `\i`, `\ir`, inline or chained commands, and backtick substitution | Outside the reviewed subset. Unrecognized input remains unchanged. |
 | Command-like lines inside strings, comments, and `COPY FROM STDIN` data | Keep them as SQL text or data. Semblock does not split at those lines. |
 
 Semblock never executes commands or performs variable substitution. SQL before

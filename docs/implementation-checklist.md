@@ -2137,5 +2137,6 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
   branches and located diagnostics for malformed blocks.
 - [x] Preserve standalone gset as the terminator of one pending SELECT,
   including its optional plain prefix and a following conditional block.
+- [x] Preserve standalone getenv and quit lines in opt-in psql scripts.
 - [x] Select the SQLx Go parity fixture explicitly and bump to 0.9.0.
 - [ ] Run full CI for the 0.9.0 commit and prepare the minor release.

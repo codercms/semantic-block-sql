@@ -25,6 +25,8 @@ pub(super) fn format_script(
                 | "\\timing"
                 | "\\set"
                 | "\\unset"
+                | "\\getenv"
+                | "\\quit"
                 | "\\if"
                 | "\\elif"
                 | "\\else"

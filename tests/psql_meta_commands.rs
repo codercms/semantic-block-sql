@@ -1,6 +1,18 @@
 use semblock::{FormatOptions, check_sql, format_sql_result};
 
 #[test]
+fn keeps_getenv_and_quit_opaque_inside_conditional_scripts() {
+    let options = FormatOptions {
+        psql_meta_commands: true,
+        ..Default::default()
+    };
+    let source = "\\getenv flag APP_FLAG\n\\if :flag\nselect 1;\n\\else\n\\quit\n\\endif\n";
+    let expected = source.replace("select 1;", "SELECT 1;");
+    assert_eq!(format_sql_result(source, &options).output, expected);
+    assert!(check_sql(&expected, &options).compliant);
+}
+
+#[test]
 fn formats_each_branch_without_evaluating_variables() {
     let options = FormatOptions {
         psql_meta_commands: true,

@@ -489,7 +489,7 @@ operand. Do not join a spaced operator to its operand or reinterpret a
 multi-character operator.
 
 With `[format] psql_meta_commands = true` (default `false`), preserve
-standalone `\echo`, `\warn`, `\timing`, `\set`, `\unset`, and
+standalone `\echo`, `\warn`, `\timing`, `\set`, `\unset`, `\getenv`, `\quit`, and
 `\if`/`\elif`/`\else`/`\endif` lines at verified SQL statement boundaries.
 Check conditional nesting and format every branch without evaluating conditions.
 Malformed blocks leave the document unchanged with a located diagnostic.
