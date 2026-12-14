@@ -478,6 +478,12 @@ reviewed expression positions. Do not reinterpret native PostgreSQL syntax,
 including array subscripts or SQL/JSON key separators. Preserve each
 placeholder's spelling, and retain the original parse error if the adaptation
 does not parse.
+
+With `[format] pgx_named_args = true` (default `false`), preserve the original
+adjacency and spelling of a standalone `@` operator followed immediately by
+an ASCII bind name. PostgreSQL still parses and validates the operator and its
+operand. Do not join a spaced operator to its operand or reinterpret a
+multi-character operator.
 - In `INSERT INTO ... VALUES`, attach `VALUES` to the closing line of an
   expanded target column list when no comment, blank line, or clause intervenes.
   Keep the existing row layout after `VALUES`.

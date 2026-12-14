@@ -330,7 +330,7 @@ fn normalize_procedural_code(
     let mut output = String::with_capacity(source.len() + 8);
     let mut previous = None;
     for index in 0..tokens.len() {
-        if procedural_needs_space(&tokens, previous, index) {
+        if procedural_needs_space(&tokens, previous, index, options) {
             output.push(' ');
         }
         output.push_str(&super::semantic_block::render_token(
@@ -570,6 +570,7 @@ fn procedural_needs_space(
     tokens: &[super::tokens::SqlToken<'_>],
     previous: Option<usize>,
     current: usize,
+    options: &FormatOptions,
 ) -> bool {
     let Some(previous) = previous else {
         return false;
@@ -599,7 +600,7 @@ fn procedural_needs_space(
     {
         return false;
     }
-    super::semantic_block::needs_space(tokens, Some(previous), current)
+    super::semantic_block::needs_space(tokens, Some(previous), current, options)
 }
 
 fn format_return_query(

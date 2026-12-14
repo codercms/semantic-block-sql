@@ -138,6 +138,7 @@ pub struct FormatOptions {
     pub syntax_diagnostics: SyntaxDiagnostics,
     pub unsupported_policy: UnsupportedPolicy,
     pub colon_named_args: bool,
+    pub pgx_named_args: bool,
     pub type_aliases: BTreeMap<TypeAliasFamily, String>,
 }
 
@@ -153,6 +154,7 @@ impl Default for FormatOptions {
             syntax_diagnostics: SyntaxDiagnostics::ParserAvailable,
             unsupported_policy: UnsupportedPolicy::Skip,
             colon_named_args: false,
+            pgx_named_args: false,
             type_aliases: BTreeMap::new(),
         }
     }

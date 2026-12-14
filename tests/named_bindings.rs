@@ -1,5 +1,25 @@
 mod support;
 
+#[test]
+fn pgx_opt_in_preserves_adjacent_names_without_joining_native_operators() {
+    let options = FormatOptions {
+        pgx_named_args: true,
+        colon_named_args: true,
+        ..Default::default()
+    };
+    let input = "select @Balance, @ balance, payload @> $1, :reading_id, '@Other' from readings;";
+    let expected =
+        "SELECT @Balance, @ balance, payload @> $1, :reading_id, '@Other' FROM readings;";
+    let result = semblock::format_sql(input, &options).unwrap();
+    assert_eq!(result.output, expected);
+    assert!(semblock::check_sql(expected, &options).compliant);
+    for source in ["select @Balance from;", "select @Balance + ;"] {
+        let result = semblock::format_sql_result(source, &options);
+        assert_eq!(result.output, source);
+        assert_eq!(result.diagnostics[0].rule_id, "syntax.parse_failure");
+    }
+}
+
 use semblock::{FormatOptions, format_sql_result};
 use support::assert_sql;
 
@@ -28,18 +48,24 @@ fn generated_config_explains_the_opt_in_and_go_uses_it() {
     let defaults = semblock::config::Config::default();
     let example = defaults.to_toml();
     assert!(example.contains("colon_named_args = false #"));
+    assert!(example.contains("pgx_named_args = false #"));
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("semblock.toml");
     std::fs::write(
         &path,
-        example.replace("colon_named_args = false", "colon_named_args = true"),
+        example
+            .replace("colon_named_args = false", "colon_named_args = true")
+            .replace("pgx_named_args = false", "pgx_named_args = true"),
     )
     .unwrap();
     let config = semblock::config::Config::load(Some(&path)).unwrap();
-    let source = "package sample\n// semblock:sql\nvar query = `select :reading_id::int`\n";
+    let source =
+        "package sample\n// semblock:sql\nvar query = `select :reading_id::int, @ReadingID`\n";
     let result = semblock::host::go::format_go_source(source, &config.format, &config.go).unwrap();
     assert!(
-        result.output.contains("`SELECT :reading_id::int`"),
+        result
+            .output
+            .contains("`SELECT :reading_id::int, @ReadingID`"),
         "{}",
         result.output
     );

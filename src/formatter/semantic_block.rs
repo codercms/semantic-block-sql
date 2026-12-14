@@ -477,7 +477,7 @@ fn render_plan(
             writer.newline(lines, plan.indent_for(index, depths[index]));
         }
 
-        if needs_space(tokens, previous_index, index) {
+        if needs_space(tokens, previous_index, index, options) {
             writer.space();
         }
         writer.write(&render_token(tokens, index, options));
@@ -1568,7 +1568,7 @@ fn range_is_unavoidably_over_hard(
     let mut width = indent * INDENT_WIDTH;
     let mut previous = None;
     for index in start..end {
-        if needs_space(tokens, previous, index) {
+        if needs_space(tokens, previous, index, options) {
             width += 1;
         }
         let token_width = render_token(tokens, index, options).chars().count();

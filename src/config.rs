@@ -138,6 +138,7 @@ struct FileConfig {
 #[serde(deny_unknown_fields)]
 struct FileFormatConfig {
     colon_named_args: Option<bool>,
+    pgx_named_args: Option<bool>,
     semicolon_policy: Option<SemicolonPolicy>,
     not_equal_policy: Option<NotEqualPolicy>,
     syntax_diagnostics: Option<SyntaxDiagnostics>,
@@ -213,11 +214,12 @@ impl Config {
             })
             .collect::<String>();
         let mut output = format!(
-            "dialect = \"postgresql\"\n\n[format]\nsemicolon_policy = \"{}\"\nnot_equal_policy = \"{}\"\nsyntax_diagnostics = \"parser_available\"\nunsupported_policy = \"{}\"\ncolon_named_args = {} # Accept :name bindings where PostgreSQL syntax does not apply.\n\n[format.type_aliases]\n{}\n[layout]\nsoft_line_width = {}\nhard_line_width = {}\ninline_predicate_group_opener = {}\n\n[discovery]\nrespect_gitignore = {}\nignore_file = \"{}\"\n\n[go]\nenabled = {}\nauto_detect = {}\nignore_generated_files = {}\nraw_strings = {}\ninterpreted_strings = {}\nmultiline_string_style = \"{}\"\n",
+            "dialect = \"postgresql\"\n\n[format]\nsemicolon_policy = \"{}\"\nnot_equal_policy = \"{}\"\nsyntax_diagnostics = \"parser_available\"\nunsupported_policy = \"{}\"\ncolon_named_args = {} # Accept :name bindings where PostgreSQL syntax does not apply.\npgx_named_args = {} # Preserve adjacent @name spellings without overriding PostgreSQL operators.\n\n[format.type_aliases]\n{}\n[layout]\nsoft_line_width = {}\nhard_line_width = {}\ninline_predicate_group_opener = {}\n\n[discovery]\nrespect_gitignore = {}\nignore_file = \"{}\"\n\n[go]\nenabled = {}\nauto_detect = {}\nignore_generated_files = {}\nraw_strings = {}\ninterpreted_strings = {}\nmultiline_string_style = \"{}\"\n",
             semicolon_policy_name(self.format.semicolon_policy),
             not_equal_policy_name(self.format.not_equal_policy),
             unsupported_policy_name(self.format.unsupported_policy),
             self.format.colon_named_args,
+            self.format.pgx_named_args,
             aliases,
             self.format.soft_line_width,
             self.format.hard_line_width,
@@ -269,6 +271,7 @@ impl Config {
             config.format.unsupported_policy = value;
         }
         config.format.colon_named_args = file.format.colon_named_args.unwrap_or_default();
+        config.format.pgx_named_args = file.format.pgx_named_args.unwrap_or_default();
         config.format.type_aliases = file.format.type_aliases;
         if let Some(value) = file.layout.soft_line_width {
             config.format.soft_line_width = value;

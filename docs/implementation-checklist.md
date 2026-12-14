@@ -2129,7 +2129,7 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 - [x] Report located Go input and rewrite parse errors with a synthetic regression.
 - [x] Add opt-in colon bindings in reviewed expression positions, document
   their configuration, and cover native syntax, COPY, and Go controls.
-- [ ] Evaluate preserving pgx placeholder adjacency without overriding native
-  PostgreSQL operators.
+- [x] Preserve pgx placeholder adjacency and spelling with a separate opt-in,
+  while retaining PostgreSQL operator parsing.
 - [ ] Verify the bounded psql meta-command mode.
 - [ ] Run full CI and prepare the minor release.

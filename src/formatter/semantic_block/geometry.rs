@@ -135,7 +135,7 @@ pub(super) fn compact_width(
     let mut width = 0usize;
     let mut previous = None;
     for index in start..end {
-        if needs_space(tokens, previous, index) {
+        if needs_space(tokens, previous, index, options) {
             width += 1;
         }
         width += render_token(tokens, index, options).chars().count();
