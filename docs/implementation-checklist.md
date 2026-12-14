@@ -2127,6 +2127,7 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 ## SQL input extensions
 
 - [x] Report located Go input and rewrite parse errors with a synthetic regression.
+- [x] Reuse host syntax diagnostics for Rust and verify the CLI error output.
 - [x] Add opt-in colon bindings in reviewed expression positions, document
   their configuration, and cover native syntax, COPY, and Go controls.
 - [x] Preserve pgx placeholder adjacency and spelling with a separate opt-in,

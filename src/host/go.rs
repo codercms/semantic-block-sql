@@ -38,15 +38,8 @@ pub enum GoError {
     Parser(String),
     #[error("Go parse failed")]
     Parse,
-    #[error("{stage} at {line}:{column} (bytes {start}-{end}): {detail}")]
-    Syntax {
-        stage: &'static str,
-        line: usize,
-        column: usize,
-        start: usize,
-        end: usize,
-        detail: String,
-    },
+    #[error(transparent)]
+    Syntax(#[from] super::HostSyntaxError),
     #[error("misplaced Go directive {directive} at line {line}")]
     MisplacedDirective { directive: String, line: usize },
     #[error("conflicting semblock:ignore and SQL marker at line {line}")]
@@ -183,7 +176,7 @@ pub fn format_go_source(
     let tree = parse_go(source)?;
     let root = tree.root_node();
     if root.has_error() {
-        return Err(go_syntax_error(source, root, "Go parse failed"));
+        return Err(super::syntax_error(source, root, "Go parse failed").into());
     }
 
     let mut expressions = Vec::new();
@@ -425,11 +418,12 @@ pub fn format_go_source(
 
     let reparsed = parse_go(&output)?;
     if reparsed.root_node().has_error() {
-        return Err(go_syntax_error(
+        return Err(super::syntax_error(
             &output,
             reparsed.root_node(),
             "rewritten Go source does not parse",
-        ));
+        )
+        .into());
     }
     Ok(FormattedGo {
         output,
@@ -756,36 +750,6 @@ fn is_candidate_parse_failure(error: &FormatDiagnostic) -> bool {
         error,
         FormatDiagnostic::PostgreSqlParse(_) | FormatDiagnostic::PostgreSqlScan(_)
     )
-}
-
-fn go_syntax_error(source: &str, root: Node<'_>, stage: &'static str) -> GoError {
-    let mut node = root;
-    while !node.is_error() && !node.is_missing() {
-        let mut cursor = node.walk();
-        let Some(child) = node.children(&mut cursor).find(Node::has_error) else {
-            break;
-        };
-        node = child;
-    }
-    let start = node.start_byte();
-    let end = node.end_byte();
-    let location = crate::text::SourceIndex::new(source).location(start);
-    let detail = if node.is_missing() {
-        format!("missing {}", node.kind())
-    } else {
-        let mut chars = source[start..end].chars();
-        let snippet: String = chars.by_ref().take(60).collect();
-        let ellipsis = if chars.next().is_some() { "…" } else { "" };
-        format!("unexpected syntax near {snippet:?}{ellipsis}")
-    };
-    GoError::Syntax {
-        stage,
-        line: location.line,
-        column: location.column,
-        start,
-        end,
-        detail,
-    }
 }
 
 fn parse_go(source: &str) -> Result<Tree, GoError> {

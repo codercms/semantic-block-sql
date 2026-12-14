@@ -4,6 +4,21 @@ use semblock::{FormatOptions, Severity, UnsupportedPolicy, validate_equivalent};
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+#[test]
+fn malformed_rust_reports_the_error_location() {
+    let result = stdin_fmt("fn main() {\n    let value = ;\n}\n");
+    assert!(!result.status.success());
+    let error = String::from_utf8(result.stderr).unwrap();
+    assert!(
+        error.contains("Rust parse failed at 2:") && error.contains("bytes "),
+        "{error}"
+    );
+    assert!(
+        error.contains("missing") || error.contains("unexpected"),
+        "{error}"
+    );
+}
+
 fn format(source: &str) -> semblock::source::FormattedSource {
     format_source(
         source,
