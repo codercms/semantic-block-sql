@@ -212,6 +212,11 @@ pub enum FormatDiagnostic {
     PostgreSqlParse(String),
     #[error("PostgreSQL scan failed: {0}")]
     PostgreSqlScan(String),
+    #[error("invalid psql conditional: {message}")]
+    PsqlConditional {
+        message: &'static str,
+        range: SourceRange,
+    },
     #[error("unsupported PostgreSQL syntax: {feature}")]
     UnsupportedSyntax {
         feature: String,

@@ -468,6 +468,7 @@ pub(crate) fn failure_diagnostic(source: &str, error: &FormatDiagnostic) -> Diag
             "syntax.parse_failure"
         }
         FormatDiagnostic::UnsupportedSyntax { .. } => "syntax.unsupported",
+        FormatDiagnostic::PsqlConditional { .. } => "syntax.psql_conditional",
         FormatDiagnostic::HardLineExceeded { .. } => "layout.hard_line_width",
         FormatDiagnostic::SemanticMismatch
         | FormatDiagnostic::ProtectedTokenChanged(_)
@@ -479,6 +480,7 @@ pub(crate) fn failure_diagnostic(source: &str, error: &FormatDiagnostic) -> Diag
             syntax_source_range(source, SourceRange::new(*start, *end))
         }
         FormatDiagnostic::PostgreSqlParse(message) => parse_failure_source_range(source, message),
+        FormatDiagnostic::PsqlConditional { range, .. } => *range,
         _ => SourceRange::new(0, source.len()),
     };
     let message = match error {

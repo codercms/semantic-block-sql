@@ -8,22 +8,65 @@ pub(super) fn format_script(
     options: &FormatOptions,
 ) -> Option<Result<FormattedContent, FormatDiagnostic>> {
     let mut ranges = Vec::new();
+    let mut conditionals = Vec::<(SourceRange, bool)>::new();
     let mut cursor = 0;
     let mut offset = 0;
     for line in source.split_inclusive('\n') {
         let start = offset;
         offset += line.len();
-        let trimmed = line.trim();
-        let command = trimmed.split_ascii_whitespace().next();
-        if !matches!(command, Some("\\echo" | "\\warn" | "\\timing"))
-            || trimmed[1..].contains(['\\', '`'])
+        let trimmed = line.trim_start_matches([' ', '\t']);
+        let Some(command) = trimmed.split_ascii_whitespace().next() else {
+            continue;
+        };
+        if !matches!(
+            command,
+            "\\echo"
+                | "\\warn"
+                | "\\timing"
+                | "\\set"
+                | "\\unset"
+                | "\\if"
+                | "\\elif"
+                | "\\else"
+                | "\\endif"
+        ) || trimmed[1..].contains(['\\', '`'])
         {
             continue;
         }
         if complete_buffer(&source[cursor..start]) {
+            let command_start = start + line.len() - trimmed.len();
+            let range = SourceRange::new(command_start, command_start + command.len());
+            let args = trimmed[command.len()..].trim();
+            let problem = match command {
+                "\\if" | "\\elif" if args.is_empty() => Some("missing condition"),
+                "\\else" | "\\endif" if !args.is_empty() => Some("unexpected arguments"),
+                "\\if" => {
+                    conditionals.push((range, false));
+                    None
+                }
+                "\\elif" | "\\else" => match conditionals.last_mut() {
+                    None => Some("branch without matching \\if"),
+                    Some((_, true)) => Some("branch after \\else"),
+                    Some((_, seen_else)) => {
+                        *seen_else = command == "\\else";
+                        None
+                    }
+                },
+                "\\endif" if conditionals.pop().is_none() => Some("\\endif without matching \\if"),
+                _ => None,
+            };
+            if let Some(message) = problem {
+                return Some(Err(FormatDiagnostic::PsqlConditional { message, range }));
+            }
             ranges.push(start..offset);
             cursor = offset;
         }
+    }
+    if let Some(&(range, _)) = conditionals.last() {
+        return Some(Err(FormatDiagnostic::PsqlConditional {
+            message: "missing \\endif",
+            range,
+        }));
     }
     if ranges.is_empty() {
         return None;

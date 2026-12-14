@@ -486,8 +486,11 @@ operand. Do not join a spaced operator to its operand or reinterpret a
 multi-character operator.
 
 With `[format] psql_meta_commands = true` (default `false`), preserve
-standalone `\echo`, `\warn`, and `\timing` lines at verified SQL
-statement boundaries. A command before which SQL is pending is outside this
+standalone `\echo`, `\warn`, `\timing`, `\set`, `\unset`, and
+`\if`/`\elif`/`\else`/`\endif` lines at verified SQL statement boundaries.
+Check conditional nesting and format every branch without evaluating conditions.
+Malformed blocks leave the document unchanged with a located diagnostic.
+A command before which SQL is pending is outside this
 mode. Preserve terminating semicolons before commands regardless of the
 semicolon policy. Do not execute commands, expand variables, or scan COPY
 payloads for commands.

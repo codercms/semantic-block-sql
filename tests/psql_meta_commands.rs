@@ -1,6 +1,46 @@
 use semblock::{FormatOptions, check_sql, format_sql_result};
 
 #[test]
+fn formats_each_branch_without_evaluating_variables() {
+    let options = FormatOptions {
+        psql_meta_commands: true,
+        ..Default::default()
+    };
+    let source = "\\set MODE 1\n\\if :MODE\nselect 1;\n\\elif :OTHER\n\\if :INNER\nselect 2;\n\\endif\n\\else\nselect 3;\n\\endif\n\\unset MODE\n";
+    let expected = source.replace("select ", "SELECT ");
+    assert_eq!(format_sql_result(source, &options).output, expected);
+    assert!(check_sql(&expected, &options).compliant);
+}
+
+#[test]
+fn rejects_malformed_conditionals_at_the_offending_command() {
+    let options = FormatOptions {
+        psql_meta_commands: true,
+        ..Default::default()
+    };
+    for (source, command) in [
+        ("select 1;\n\\endif\nselect 2;", "\\endif"),
+        ("\\if :MODE\nselect 1;", "\\if"),
+        ("\\if :MODE\n\\else\nselect 1;\n\\else\n\\endif", "\\else"),
+        ("\\if :MODE\n\\else\n\\elif :OTHER\n\\endif", "\\elif"),
+    ] {
+        let result = format_sql_result(source, &options);
+        assert_eq!(result.output, source);
+        let diagnostic = &result.diagnostics[0];
+        assert_eq!(diagnostic.rule_id, "syntax.psql_conditional");
+        assert_eq!(diagnostic.severity, semblock::Severity::Error);
+        assert_eq!(
+            &source[diagnostic.source_range.start..diagnostic.source_range.end],
+            command
+        );
+        assert_eq!(
+            diagnostic.source_range.start,
+            source.rfind(command).unwrap()
+        );
+    }
+}
+
+#[test]
 fn opted_in_commands_preserve_their_bytes_and_format_surrounding_sql() {
     let options = FormatOptions {
         psql_meta_commands: true,
@@ -27,7 +67,7 @@ fn psql_does_not_split_pending_queries_or_unreviewed_commands() {
     for source in [
         "select 1\n\\echo pending\n;",
         "select 1\n\\gset\nselect 2;",
-        "\\echo safe\nselect 1;\n\\if true\nselect 2;\n\\endif",
+        "\\echo safe\nselect 1;\n\\i extra.sql",
         "\\echo safe\nselect 1;\n\\echo `date`",
     ] {
         let result = format_sql_result(source, &options);

@@ -336,6 +336,9 @@ buffer or PostgreSQL statements terminated by a semicolon.
 | Input | Expected behavior |
 | --- | --- |
 | `\echo start`, `\warn done`, or `\timing on` on its own line | Keep the command line verbatim and format neighboring SQL. |
+| `\set MODE 1` or `\unset MODE` | Keep the line verbatim without changing any variable. |
+| `\if :MODE`, nested `\if`, `\elif`, `\else`, and `\endif` | Keep directive lines verbatim and format SQL in every branch without evaluating conditions. |
+| A duplicate `\else`, `\elif` after `\else`, or unmatched `\if` or `\endif` | Preserve the entire file and report `syntax.psql_conditional` at the offending command. |
 | `select 1;` followed by `\echo done` | Emit `SELECT 1;` and retain the semicolon even with the omit policy. |
 | `select 1` followed by `\gset` or `\echo pending` | Preserve the entire file and report a parse failure. |
 | `\if`, `\i`, inline or chained commands, and backtick substitution | Outside the reviewed subset. Unrecognized input remains unchanged. |
