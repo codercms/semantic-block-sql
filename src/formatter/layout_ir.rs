@@ -452,6 +452,7 @@ pub(super) struct UtilityBlock {
     pub clauses: Vec<usize>,
     pub identifier_tokens: Vec<usize>,
     pub lock: Option<LockBlock>,
+    pub publication_columns: Vec<(TokenRange, Vec<TokenRange>)>,
 }
 
 /// Exhaustive top-level layout dispatcher.
@@ -617,9 +618,12 @@ impl LayoutDocument {
                 StatementSpec::AlterTable(spec) => StatementLayout::AlterTable(bind_alter_table(
                     tokens, structure, &statement, body_start, spec,
                 )?),
-                StatementSpec::Utility(kind) => {
-                    StatementLayout::Utility(bind_utility(tokens, structure, &statement, *kind)?)
-                }
+                StatementSpec::Utility(kind) => StatementLayout::Utility(bind_utility(
+                    tokens,
+                    structure,
+                    &statement,
+                    kind.clone(),
+                )?),
             });
             statement_index += 1;
         }

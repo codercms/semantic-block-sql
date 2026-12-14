@@ -1,5 +1,14 @@
 # Durable implementation checklist
 
+## Publication column lists and temporary CTAS
+
+- [x] Bind publication column names to the AST and format each list using the
+  shared list planner, preserving comments and authored groups.
+- [x] Verify all three temporary CTAS `ON COMMIT` modes against the AST and
+  keep the clause in the target header before `AS`.
+- [x] Cover the reviewed forms and adjacent unsupported forms with synthetic
+  fixtures. Verify strict formatting and clean rechecks on the reported files.
+
 ## Boolean/CASE idempotence correction (0.6.0)
 
 - [x] Reproduce compact CASE and mixed Boolean list failures with synthetic

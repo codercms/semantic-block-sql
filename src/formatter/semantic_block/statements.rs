@@ -456,7 +456,7 @@ pub(super) fn plan_utility_statements(
 
         match utility.kind {
             UtilityStatementKind::AlterPublicationTables { .. } => {
-                super::lists::plan_keyword_list_with_prefix(
+                let expanded = super::lists::plan_keyword_list_with_prefix(
                     context,
                     TokenRange::new(span.start, utility.clauses[1] + 1)
                         .expect("publication header"),
@@ -466,6 +466,17 @@ pub(super) fn plan_utility_statements(
                     false,
                     plan,
                 );
+                let indent = span.base_depth + usize::from(expanded);
+                for (owner, columns) in &utility.publication_columns {
+                    super::lists::plan_owned_delimited_list(
+                        context,
+                        *owner,
+                        owner.end - 1,
+                        columns,
+                        indent,
+                        plan,
+                    );
+                }
             }
             UtilityStatementKind::Lock { .. } => {
                 let lock = utility.lock.as_ref().expect("LOCK has bound relations");

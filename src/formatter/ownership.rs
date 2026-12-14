@@ -1,4 +1,4 @@
-use pg_query::protobuf::{RawStmt, Token};
+use pg_query::protobuf::{OnCommitAction, RawStmt, Token};
 
 use super::tokens::SqlToken;
 use super::{FormatDiagnostic, SourceRange};
@@ -272,6 +272,7 @@ pub(super) struct ViewSpec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct MaterializedViewSpec {
     pub if_not_exists: bool,
+    pub on_commit: OnCommitAction,
     pub aliases: usize,
     pub options: usize,
     pub has_access_method: bool,
@@ -484,7 +485,7 @@ pub(super) enum PublicationTableAction {
     Drop,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum UtilityStatementKind {
     Begin,
     Commit,
@@ -535,13 +536,13 @@ pub(super) enum UtilityStatementKind {
     AlterSequence,
     AlterPublicationTables {
         action: PublicationTableAction,
-        tables: usize,
+        columns: Vec<Vec<String>>,
     },
     RenameObject,
 }
 
 impl UtilityStatementKind {
-    pub fn expected_token(self) -> Token {
+    pub fn expected_token(&self) -> Token {
         match self {
             Self::Begin => Token::BeginP,
             Self::Commit => Token::Commit,
@@ -584,7 +585,7 @@ impl UtilityStatementKind {
         }
     }
 
-    pub fn family_name(self) -> &'static str {
+    pub fn family_name(&self) -> &'static str {
         match self {
             Self::Begin => "BEGIN",
             Self::Commit => "COMMIT",

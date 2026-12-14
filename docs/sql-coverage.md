@@ -203,8 +203,10 @@ Fixture-backed support includes:
 - inherited-column options inside `CREATE TABLE ... PARTITION OF`;
 - `CREATE VIEW`, including CTE-led queries and wrapped set-operation branches;
 - `CREATE TABLE AS SELECT` with a plain target, including temporary tables,
-  CTEs (including recursive CTEs), and `WITH NO DATA`. Explicit target column
-  lists and storage options remain outside this subset.
+  CTEs (including recursive CTEs), and `WITH NO DATA`. Temporary targets
+  support `ON COMMIT DROP`, `ON COMMIT DELETE ROWS`, and
+  `ON COMMIT PRESERVE ROWS`. Explicit target column lists and storage options
+  remain outside this subset.
 - `CREATE MATERIALIZED VIEW`, including reviewed storage options, CTE-led
   queries, and wrapped set-operation branches with owned data clauses.
 
@@ -233,10 +235,11 @@ remain unsupported.
 
 ## Operational and migration statements
 
-`ALTER PUBLICATION ... ADD TABLE` and `DROP TABLE` support plain table
-lists, including schema-qualified and quoted names. Publication settings,
-schema-wide actions, column lists, and row filters remain outside this subset.
-See `tests/utility_sql_coverage.rs`.
+`ALTER PUBLICATION ... ADD TABLE` and `DROP TABLE` support table lists,
+including schema-qualified and quoted names. `ADD TABLE` also supports per-table
+column lists. Publication settings, schema-wide actions, and row filters remain
+outside this subset. See `tests/utility_sql_coverage.rs` and
+`tests/coverage_publication_ctas.rs`.
 
 Routine drops and top-level rollback are exercised by
 `tests/migration_routine_utilities.rs`; named/output drop arguments, DROP ROUTINE,

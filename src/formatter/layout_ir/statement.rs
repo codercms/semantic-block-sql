@@ -261,13 +261,17 @@ pub(super) fn bind_utility(
             ));
         }
     }
+    let mut publication_columns = Vec::new();
     let (clauses, identifier_tokens) = match kind {
-        UtilityStatementKind::AlterPublicationTables { action, tables } => {
+        UtilityStatementKind::AlterPublicationTables {
+            action,
+            ref columns,
+        } => {
             use crate::formatter::ownership::PublicationTableAction;
             let significant = (statement.range.start..statement.range.end)
                 .filter(|&index| !tokens[index].is_comment())
                 .collect::<Vec<_>>();
-            let [_, publication, name, verb, table, targets @ ..] = significant.as_slice() else {
+            let [_, publication, name, verb, table, ..] = significant.as_slice() else {
                 return Err(FormatDiagnostic::Ownership(
                     "incomplete ALTER PUBLICATION header".into(),
                 ));
@@ -279,25 +283,64 @@ pub(super) fn bind_utility(
             if tokens[*publication].kind != Token::Publication
                 || tokens[*verb].kind != expected
                 || tokens[*table].kind != Token::Table
-                || targets.is_empty()
-                || 1 + targets
-                    .iter()
-                    .filter(|&&index| tokens[index].kind == Token::Ascii44)
-                    .count()
-                    != tables
             {
                 return Err(FormatDiagnostic::Ownership(
                     "ALTER PUBLICATION header or table count disagrees with AST".into(),
                 ));
             }
-            let identifiers = std::iter::once(*name)
-                .chain(targets.iter().copied().filter(|&index| {
-                    !matches!(
-                        tokens[index].kind,
-                        Token::Ascii44 | Token::Ascii46 | Token::Ascii42
-                    )
-                }))
-                .collect();
+            let depth = statement.base_depth;
+            let targets = split_item_ranges(
+                tokens,
+                structure.depths(),
+                table + 1,
+                statement.range.end,
+                depth,
+            )?;
+            require_count(
+                "ALTER PUBLICATION",
+                "table count",
+                targets.len(),
+                columns.len(),
+            )?;
+            let mut identifiers = vec![*name];
+            for (target, columns) in targets.into_iter().zip(columns) {
+                let open = find_kind(
+                    tokens,
+                    structure.depths(),
+                    target.start,
+                    target.end,
+                    depth,
+                    Token::Ascii40,
+                );
+                require_presence(
+                    "ALTER PUBLICATION",
+                    "table column list",
+                    open.is_some(),
+                    !columns.is_empty(),
+                )?;
+                identifiers.extend((target.start..open.unwrap_or(target.end)).filter(|&index| {
+                    !tokens[index].is_comment()
+                        && !matches!(tokens[index].kind, Token::Ascii46 | Token::Ascii42)
+                }));
+                if let Some(open) = open {
+                    let close = structure
+                        .matching_parenthesis(open)
+                        .filter(|&close| close < target.end)
+                        .ok_or_else(|| {
+                            FormatDiagnostic::Ownership("unclosed publication column list".into())
+                        })?;
+                    identifiers.extend(bind_parenthesized_names(
+                        tokens,
+                        structure,
+                        open,
+                        columns,
+                        "ALTER PUBLICATION",
+                    )?);
+                    let items =
+                        split_item_ranges(tokens, structure.depths(), open + 1, close, depth + 1)?;
+                    publication_columns.push((TokenRange::new(target.start, close + 1)?, items));
+                }
+            }
             (vec![*publication, *table], identifiers)
         }
         UtilityStatementKind::CreateSequence(spec) => (
@@ -373,6 +416,7 @@ pub(super) fn bind_utility(
         clauses,
         identifier_tokens,
         lock,
+        publication_columns,
     })
 }
 
@@ -608,6 +652,29 @@ pub(super) fn bind_materialized_view(
         find_kind(tokens, depths, view + 1, end, base_depth, Token::As).ok_or_else(|| {
             FormatDiagnostic::Ownership("CREATE MATERIALIZED VIEW has no AS clause".into())
         })?;
+    use pg_query::protobuf::OnCommitAction;
+    let on_commit: &[Token] = match spec.on_commit {
+        OnCommitAction::OncommitNoop => &[],
+        OnCommitAction::OncommitDrop => &[Token::On, Token::Commit, Token::Drop],
+        OnCommitAction::OncommitDeleteRows => {
+            &[Token::On, Token::Commit, Token::DeleteP, Token::Rows]
+        }
+        OnCommitAction::OncommitPreserveRows => {
+            &[Token::On, Token::Commit, Token::Preserve, Token::Rows]
+        }
+        OnCommitAction::Undefined => {
+            return Err(FormatDiagnostic::Ownership(
+                "unknown CREATE AS ON COMMIT mode".into(),
+            ));
+        }
+    };
+    if !on_commit.is_empty()
+        && !has_sequence(tokens, depths, view + 1, as_index, base_depth, on_commit)
+    {
+        return Err(FormatDiagnostic::Ownership(
+            "CREATE TABLE AS ON COMMIT clause disagrees with the validated AST shape".into(),
+        ));
+    }
     let query_start = bind_view_query_start(tokens, as_index, end)?;
     let data_clause = (query_start + 1..end).rev().find(|index| {
         depths[*index] == base_depth
