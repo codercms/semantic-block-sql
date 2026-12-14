@@ -2140,5 +2140,6 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 - [x] Preserve standalone getenv and quit lines in opt-in psql scripts.
 - [x] Report changed dollar-quoted routine bodies as concise layout diagnostics.
 - [x] Bind MERGE branch boundaries outside nested CASE and preserve action comments.
+- [x] Support plain ADD TABLE and DROP TABLE lists in ALTER PUBLICATION.
 - [x] Select the SQLx Go parity fixture explicitly and bump to 0.9.0.
 - [ ] Run full CI for the 0.9.0 commit and prepare the minor release.

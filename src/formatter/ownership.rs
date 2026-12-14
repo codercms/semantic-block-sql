@@ -479,6 +479,12 @@ impl TableLockMode {
 
 /// Reviewed top-level migration/utility statement family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PublicationTableAction {
+    Add,
+    Drop,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum UtilityStatementKind {
     Begin,
     Commit,
@@ -527,6 +533,10 @@ pub(super) enum UtilityStatementKind {
     CreateCast,
     CreateSchema,
     AlterSequence,
+    AlterPublicationTables {
+        action: PublicationTableAction,
+        tables: usize,
+    },
     RenameObject,
 }
 
@@ -556,6 +566,7 @@ impl UtilityStatementKind {
             | Self::AlterDomain
             | Self::AlterPolicy
             | Self::AlterSequence
+            | Self::AlterPublicationTables { .. }
             | Self::RenameObject => Token::Alter,
             Self::CreateEnum
             | Self::CreateCompositeType { .. }
@@ -613,6 +624,7 @@ impl UtilityStatementKind {
             Self::CreateCast => "CREATE CAST",
             Self::CreateSchema => "CREATE SCHEMA",
             Self::AlterSequence => "ALTER SEQUENCE",
+            Self::AlterPublicationTables { .. } => "ALTER PUBLICATION",
             Self::RenameObject => "ALTER ... RENAME",
         }
     }

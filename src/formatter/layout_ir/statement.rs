@@ -262,6 +262,44 @@ pub(super) fn bind_utility(
         }
     }
     let (clauses, identifier_tokens) = match kind {
+        UtilityStatementKind::AlterPublicationTables { action, tables } => {
+            use crate::formatter::ownership::PublicationTableAction;
+            let significant = (statement.range.start..statement.range.end)
+                .filter(|&index| !tokens[index].is_comment())
+                .collect::<Vec<_>>();
+            let [_, publication, name, verb, table, targets @ ..] = significant.as_slice() else {
+                return Err(FormatDiagnostic::Ownership(
+                    "incomplete ALTER PUBLICATION header".into(),
+                ));
+            };
+            let expected = match action {
+                PublicationTableAction::Add => Token::AddP,
+                PublicationTableAction::Drop => Token::Drop,
+            };
+            if tokens[*publication].kind != Token::Publication
+                || tokens[*verb].kind != expected
+                || tokens[*table].kind != Token::Table
+                || targets.is_empty()
+                || 1 + targets
+                    .iter()
+                    .filter(|&&index| tokens[index].kind == Token::Ascii44)
+                    .count()
+                    != tables
+            {
+                return Err(FormatDiagnostic::Ownership(
+                    "ALTER PUBLICATION header or table count disagrees with AST".into(),
+                ));
+            }
+            let identifiers = std::iter::once(*name)
+                .chain(targets.iter().copied().filter(|&index| {
+                    !matches!(
+                        tokens[index].kind,
+                        Token::Ascii44 | Token::Ascii46 | Token::Ascii42
+                    )
+                }))
+                .collect();
+            (vec![*publication, *table], identifiers)
+        }
         UtilityStatementKind::CreateSequence(spec) => (
             super::migration_ddl::bind_sequence(
                 tokens,

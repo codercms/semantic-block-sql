@@ -1019,6 +1019,50 @@ fn validate_statement(raw: &RawStmt) -> Result<StatementSpec, &'static str> {
             validate_def_elements(&statement.options, "ALTER SEQUENCE option")?;
             Ok(StatementSpec::Utility(UtilityStatementKind::AlterSequence))
         }
+        NodeEnum::AlterPublicationStmt(statement) => {
+            use super::ownership::PublicationTableAction;
+            use pg_query::protobuf::{AlterPublicationAction, PublicationObjSpecType};
+            let action = match AlterPublicationAction::try_from(statement.action) {
+                Ok(AlterPublicationAction::ApAddObjects) => PublicationTableAction::Add,
+                Ok(AlterPublicationAction::ApDropObjects) => PublicationTableAction::Drop,
+                _ => return Err("unreviewed ALTER PUBLICATION action"),
+            };
+            if statement.pubname.is_empty()
+                || statement.for_all_tables
+                || !statement.options.is_empty()
+                || statement.pubobjects.is_empty()
+            {
+                return Err("unreviewed ALTER PUBLICATION target or options");
+            }
+            for (index, object) in statement.pubobjects.iter().enumerate() {
+                let Some(NodeEnum::PublicationObjSpec(object)) = object.node.as_ref() else {
+                    return Err("unreviewed publication object");
+                };
+                let mode = PublicationObjSpecType::try_from(object.pubobjtype);
+                if mode != Ok(PublicationObjSpecType::PublicationobjTable)
+                    && !(index > 0
+                        && mode == Ok(PublicationObjSpecType::PublicationobjContinuation))
+                {
+                    return Err("unreviewed publication object kind");
+                }
+                if let Some(table) = &object.pubtable {
+                    if table.relation.as_ref().is_none_or(|relation| !relation.inh)
+                        || table.where_clause.is_some()
+                        || !table.columns.is_empty()
+                    {
+                        return Err("unreviewed publication table options");
+                    }
+                } else if index == 0 || object.name.is_empty() {
+                    return Err("publication table name is missing");
+                }
+            }
+            Ok(StatementSpec::Utility(
+                UtilityStatementKind::AlterPublicationTables {
+                    action,
+                    tables: statement.pubobjects.len(),
+                },
+            ))
+        }
         NodeEnum::RenameStmt(statement) => {
             validate_rename(statement)?;
             Ok(StatementSpec::Utility(UtilityStatementKind::RenameObject))

@@ -670,6 +670,14 @@ impl LayoutDocument {
             .flat_map(|statement| match statement {
                 StatementLayout::CreateTable(block) => block.grammar_tokens.as_slice(),
                 StatementLayout::AlterTable(block) => block.grammar_tokens.as_slice(),
+                StatementLayout::Utility(block)
+                    if matches!(
+                        block.kind,
+                        UtilityStatementKind::AlterPublicationTables { .. }
+                    ) =>
+                {
+                    block.clauses.as_slice()
+                }
                 _ => &[],
             })
             .copied()

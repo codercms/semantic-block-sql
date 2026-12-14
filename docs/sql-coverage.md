@@ -230,6 +230,11 @@ remain unsupported.
 
 ## Operational and migration statements
 
+`ALTER PUBLICATION ... ADD TABLE` and `DROP TABLE` support plain table
+lists, including schema-qualified and quoted names. Publication settings,
+schema-wide actions, column lists, and row filters remain outside this subset.
+See `tests/utility_sql_coverage.rs`.
+
 Routine drops and top-level rollback are exercised by
 `tests/migration_routine_utilities.rs`; named/output drop arguments, DROP ROUTINE,
 DROP AGGREGATE, chained rollback and savepoints remain unsupported.

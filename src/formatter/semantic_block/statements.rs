@@ -455,6 +455,18 @@ pub(super) fn plan_utility_statements(
         let expanded = authored || width > context.options.soft_line_width;
 
         match utility.kind {
+            UtilityStatementKind::AlterPublicationTables { .. } => {
+                super::lists::plan_keyword_list_with_prefix(
+                    context,
+                    TokenRange::new(span.start, utility.clauses[1] + 1)
+                        .expect("publication header"),
+                    span.end,
+                    span.base_depth,
+                    span.base_depth,
+                    false,
+                    plan,
+                );
+            }
             UtilityStatementKind::Lock { .. } => {
                 let lock = utility.lock.as_ref().expect("LOCK has bound relations");
                 let list_expanded = super::lists::plan_keyword_list_with_prefix(
