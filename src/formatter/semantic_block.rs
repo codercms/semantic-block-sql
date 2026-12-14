@@ -416,6 +416,7 @@ pub(super) fn format(
     }
     plan_expression_comment_continuations(&tokens, &expression_ranges, &mut plan);
     plan_case_result_boundaries(&context, &expression_ranges, &mut plan);
+    plan_select_arithmetic(&context, &expression_ranges, &mut plan);
     plan_ctes(&tokens, depths, layout.with_blocks(), &mut plan);
 
     let terminal_semicolon = terminal_semicolon_plan(&tokens, options.semicolon_policy);
@@ -1397,6 +1398,72 @@ fn plan_booleans(
                     tokens[index].line_breaks_before.clamp(1, 2),
                     indent + 1,
                 );
+            }
+        }
+    }
+}
+
+fn plan_select_arithmetic(
+    context: &PlanningContext<'_, '_>,
+    expressions: &[ExpressionRange],
+    plan: &mut LayoutPlan,
+) {
+    let tokens = context.tokens;
+    for target in expressions
+        .iter()
+        .filter(|range| range.kind == ExpressionOwnerKind::SelectTarget)
+    {
+        let end = if tokens
+            .get(target.end)
+            .is_some_and(|token| token.kind == Token::As)
+        {
+            super::tokens::next_non_comment(tokens, target.end)
+                .map_or(target.end, |alias| alias + 1)
+        } else {
+            target.end
+        };
+        let end = end
+            + usize::from(
+                tokens
+                    .get(end)
+                    .is_some_and(|t| matches!(t.kind, Token::Ascii44 | Token::Ascii59)),
+            );
+        let start = plan.line_start(target.start);
+        let indent = plan.line_indent_for(start, target.root_indent) + 1;
+        let mut operators = outside_case_indices(tokens, target.start + 1, target.end)
+            .filter(|&index| {
+                context.depths[index] == target.base_depth
+                    && matches!(tokens[index].kind, Token::Ascii43 | Token::Ascii45)
+                    && !tokens[index + 1].is_comment()
+                    && (tokens[index - 1].role == TokenRole::Identifier
+                        || matches!(
+                            tokens[index - 1].kind,
+                            Token::Ident
+                                | Token::Iconst
+                                | Token::Fconst
+                                | Token::Param
+                                | Token::Ascii41
+                                | Token::Ascii93
+                        ))
+            })
+            .peekable();
+        while let Some(index) = operators.next() {
+            let operand_end = operators.peek().copied().unwrap_or(end);
+            let line_end = plan
+                .before
+                .range(index + 1..operand_end)
+                .next()
+                .map_or(operand_end, |(&next, _)| next);
+            if plan.line_start(index) < index
+                && plan.line_width_through(
+                    tokens,
+                    index,
+                    line_end,
+                    target.root_indent,
+                    context.options,
+                ) > context.options.hard_line_width
+            {
+                plan.break_before(index, 1, indent);
             }
         }
     }

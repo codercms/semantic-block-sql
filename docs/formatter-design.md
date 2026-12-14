@@ -54,6 +54,10 @@ CASE classification anticipates mixed Boolean branches and hard boundaries so
 child expansion does not change the parent's classification on the next pass.
 List classification likewise anticipates mixed Boolean items, and UPDATE/DELETE
 consider expanded SET/RETURNING expressions before retaining compact layout.
+SELECT targets may break before a top-level additive operator when the next
+operand would exceed hard width. Keep the alias on the result line and leave
+nested expressions to their own planners.
+
 Over-hard Boolean comparison lines may break before the comparison operator,
 using the displayed line prefix and existing typed expression range.
 

@@ -1,6 +1,33 @@
 mod support;
 
 #[test]
+fn long_select_arithmetic_wraps_at_outer_operators() {
+    for source in [
+        "select (select count(*) from warehouse.shipments where zone = $1) + (select count(*) from warehouse.deliveries where zone = $1) + (select count(*) from warehouse.returns where zone = $1);",
+        "select 0.7 * observed_distance - 0.1 * normalize_score(long_observed_score, minimum_observed_score, maximum_observed_score) as adjusted_priority;",
+    ] {
+        let options = semblock::FormatOptions {
+            soft_line_width: 85,
+            hard_line_width: 130,
+            unsupported_policy: semblock::UnsupportedPolicy::Error,
+            ..Default::default()
+        };
+        let result = semblock::format_sql(source, &options).unwrap();
+        assert!(
+            result.output.contains("\n        + ") || result.output.contains("\n        - "),
+            "{result:?}"
+        );
+        assert!(
+            result
+                .output
+                .lines()
+                .all(|line| line.len() <= options.hard_line_width)
+        );
+        support::assert_sql_with(source, &result.output, &options);
+    }
+}
+
+#[test]
 fn aggregate_alias_does_not_claim_the_same_spelled_call_name() {
     support::assert_sql(
         "SELECT count(*) AS count FROM demo.samples;",

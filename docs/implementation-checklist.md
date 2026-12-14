@@ -2147,3 +2147,5 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
 - [ ] Run full CI for the 0.9.0 commit and prepare the minor release.
 
 - [x] Reuse materialized-view query layout for plain CREATE TABLE AS SELECT, including recursive CTEs.
+
+- [x] Break overlong SELECT arithmetic at owned additive boundaries; verify both corpus skips.
