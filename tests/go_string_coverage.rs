@@ -4,6 +4,17 @@ use semblock::source::{Language, format_source};
 use semblock::{FormatOptions, Severity, UnsupportedPolicy};
 
 #[test]
+fn strict_mode_still_formats_fixable_go_sql() {
+    let options = FormatOptions {
+        unsupported_policy: UnsupportedPolicy::Error,
+        ..Default::default()
+    };
+    let source = "package sample\n// semblock:sql\nvar query = `select 1;`\n";
+    let result = format_go_source(source, &options, &Config::default().go).unwrap();
+    assert!(result.output.contains("`SELECT 1;`"), "{result:?}");
+}
+
+#[test]
 fn malformed_go_reports_the_error_location() {
     let source = "package sample\nfunc run() { var x = }\n";
     let error = format_go_source(source, &FormatOptions::default(), &Config::default().go)

@@ -408,7 +408,7 @@ pub fn format_go_source(
     let strict_unsupported = options.unsupported_policy == UnsupportedPolicy::Error
         && diagnostics
             .iter()
-            .any(|diagnostic| diagnostic.severity == Severity::Error);
+            .any(|diagnostic| diagnostic.severity == Severity::Error && !diagnostic.fix_available);
     let mut output = source.to_string();
     if !strict_unsupported {
         for replacement in replacements.iter().rev() {

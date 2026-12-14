@@ -185,7 +185,9 @@ pub fn format_rust_source(
         ));
     }
     let strict_failure = options.unsupported_policy == UnsupportedPolicy::Error
-        && diagnostics.iter().any(|d| d.severity == Severity::Error);
+        && diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error && !d.fix_available);
     let mut output = source.to_owned();
     if !strict_failure {
         replacements.sort_by_key(|(range, _)| range.start);

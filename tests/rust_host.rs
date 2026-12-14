@@ -5,6 +5,17 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 #[test]
+fn strict_mode_still_formats_fixable_rust_sql() {
+    let options = FormatOptions {
+        unsupported_policy: UnsupportedPolicy::Error,
+        ..Default::default()
+    };
+    let source = "fn run() { sqlx::query(\"select 1;\"); }";
+    let result = format_source(source, Language::Rust, &options, &GoConfig::default()).unwrap();
+    assert!(result.output.contains("SELECT 1;"), "{result:?}");
+}
+
+#[test]
 fn malformed_rust_reports_the_error_location() {
     let result = stdin_fmt("fn main() {\n    let value = ;\n}\n");
     assert!(!result.status.success());
