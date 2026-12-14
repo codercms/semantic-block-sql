@@ -950,8 +950,9 @@ without weakening structural token matching.
 
 `CREATE TABLE` validation now owns inheritance, typed tables, access methods,
 storage parameters, tablespaces, on-commit modes, partition keys, `PARTITION
-OF`, and range/list/hash/default partition bounds. Adjacent syntax such as
-`CREATE TABLE AS`, `LIKE`, and `XMLTABLE` remains explicitly unsupported.
+OF`, and range/list/hash/default partition bounds. Plain `CREATE TABLE AS SELECT`
+shares query layout with materialized views. `LIKE` and `XMLTABLE` remain
+explicitly unsupported.
 
 `ALTER TABLE ... SET (...)` and `RESET (...)` relation options are AST-counted,
 bound as inner comma-delimited action lists, and planned independently from the

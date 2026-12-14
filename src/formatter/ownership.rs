@@ -647,6 +647,7 @@ pub(super) enum StatementSpec {
     Merge(MergeSpec),
     View(ViewSpec),
     MaterializedView(MaterializedViewSpec),
+    CreateTableAs(MaterializedViewSpec),
     CreateTable(CreateTableSpec),
     CreateIndex(CreateIndexSpec),
     AlterTable(AlterTableSpec),
@@ -664,6 +665,7 @@ impl StatementSpec {
             Self::Merge(_) => Token::Merge,
             Self::View(_)
             | Self::MaterializedView(_)
+            | Self::CreateTableAs(_)
             | Self::CreateTable(_)
             | Self::CreateIndex(_) => Token::Create,
             Self::AlterTable(_) => Token::Alter,
@@ -681,6 +683,7 @@ impl StatementSpec {
             Self::Merge(_) => "MERGE",
             Self::View(_) => "CREATE VIEW",
             Self::MaterializedView(_) => "CREATE MATERIALIZED VIEW",
+            Self::CreateTableAs(_) => "CREATE TABLE AS",
             Self::CreateTable(_) => "CREATE TABLE",
             Self::CreateIndex(_) => "CREATE INDEX",
             Self::AlterTable(_) => "ALTER TABLE",
@@ -698,6 +701,7 @@ impl StatementSpec {
             Self::Merge(spec) => spec.has_with,
             Self::View(_)
             | Self::MaterializedView(_)
+            | Self::CreateTableAs(_)
             | Self::CreateTable(_)
             | Self::CreateIndex(_)
             | Self::AlterTable(_)

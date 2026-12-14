@@ -741,6 +741,13 @@ fn validate_statement(raw: &RawStmt) -> Result<StatementSpec, &'static str> {
         }
         NodeEnum::ViewStmt(view) => Ok(StatementSpec::View(validate_view(view)?)),
         NodeEnum::CreateTableAsStmt(create)
+            if ObjectType::try_from(create.objtype) == Ok(ObjectType::ObjectTable) =>
+        {
+            Ok(StatementSpec::CreateTableAs(validate_materialized_view(
+                create,
+            )?))
+        }
+        NodeEnum::CreateTableAsStmt(create)
             if ObjectType::try_from(create.objtype).unwrap_or(ObjectType::Undefined)
                 == ObjectType::ObjectMatview =>
         {
@@ -1675,6 +1682,14 @@ fn validate_materialized_view(
         .ok_or("CREATE MATERIALIZED VIEW without a relation")?;
     if !relation.inh {
         return Err("CREATE MATERIALIZED VIEW ONLY relation");
+    }
+    if ObjectType::try_from(create.objtype) == Ok(ObjectType::ObjectTable)
+        && (!into.col_names.is_empty()
+            || !into.options.is_empty()
+            || !into.access_method.is_empty()
+            || !into.table_space_name.is_empty())
+    {
+        return Err("unreviewed CREATE TABLE AS target options");
     }
     for alias in &into.col_names {
         if !matches!(alias.node.as_ref(), Some(NodeEnum::String(_))) {

@@ -2145,3 +2145,5 @@ preparation batch. Merge and PATH installation follow the new commit's CI.
   the whole file on unfixable errors.
 - [x] Select the SQLx Go parity fixture explicitly and bump to 0.9.0.
 - [ ] Run full CI for the 0.9.0 commit and prepare the minor release.
+
+- [x] Reuse materialized-view query layout for plain CREATE TABLE AS SELECT, including recursive CTEs.

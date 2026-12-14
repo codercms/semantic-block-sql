@@ -574,28 +574,23 @@ pub(super) fn bind_materialized_view(
     let depths = structure.depths();
     let base_depth = statement.base_depth;
     let end = statement.range.end;
-    let materialized = find_kind(
-        tokens,
-        depths,
-        body_start + 1,
-        end,
-        base_depth,
-        Token::Materialized,
-    )
-    .ok_or_else(|| {
-        FormatDiagnostic::Ownership("CREATE MATERIALIZED VIEW has no MATERIALIZED token".into())
-    })?;
-    let view = find_kind(
-        tokens,
-        depths,
-        materialized + 1,
-        end,
-        base_depth,
-        Token::View,
-    )
-    .ok_or_else(|| {
-        FormatDiagnostic::Ownership("CREATE MATERIALIZED VIEW has no VIEW token".into())
-    })?;
+    let table_as = matches!(statement.spec, StatementSpec::CreateTableAs(_));
+    let header_kind = if table_as {
+        Token::Table
+    } else {
+        Token::Materialized
+    };
+    let header = find_kind(tokens, depths, body_start + 1, end, base_depth, header_kind)
+        .ok_or_else(|| {
+            FormatDiagnostic::Ownership("CREATE AS has no relation kind token".into())
+        })?;
+    let view = if table_as {
+        header
+    } else {
+        find_kind(tokens, depths, header + 1, end, base_depth, Token::View).ok_or_else(|| {
+            FormatDiagnostic::Ownership("CREATE MATERIALIZED VIEW has no VIEW token".into())
+        })?
+    };
     require_presence(
         "CREATE MATERIALIZED VIEW",
         "IF NOT EXISTS clause",

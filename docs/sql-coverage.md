@@ -202,6 +202,9 @@ Fixture-backed support includes:
   ALTER CONSTRAINT deferrability changes;
 - inherited-column options inside `CREATE TABLE ... PARTITION OF`;
 - `CREATE VIEW`, including CTE-led queries and wrapped set-operation branches;
+- `CREATE TABLE AS SELECT` with a plain target, including temporary tables,
+  CTEs (including recursive CTEs), and `WITH NO DATA`. Explicit target column
+  lists and storage options remain outside this subset.
 - `CREATE MATERIALIZED VIEW`, including reviewed storage options, CTE-led
   queries, and wrapped set-operation branches with owned data clauses.
 

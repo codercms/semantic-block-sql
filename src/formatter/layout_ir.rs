@@ -591,7 +591,7 @@ impl LayoutDocument {
                     }
                     StatementLayout::View(view)
                 }
-                StatementSpec::MaterializedView(spec) => {
+                StatementSpec::MaterializedView(spec) | StatementSpec::CreateTableAs(spec) => {
                     let view =
                         bind_materialized_view(tokens, structure, &statement, body_start, spec)?;
                     if spec.query.has_with {

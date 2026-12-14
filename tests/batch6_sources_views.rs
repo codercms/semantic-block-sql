@@ -105,6 +105,27 @@ fn formats_create_view_options_query_and_check_mode() {
 }
 
 #[test]
+fn formats_create_table_as_select_and_cte() {
+    assert_format(
+        "create table lab.snapshot as select id from lab.readings;",
+        "CREATE TABLE lab.snapshot AS\nSELECT id\nFROM lab.readings;",
+    );
+    assert_format(
+        "create temp table snapshot as with batch as (select 1 as id) select id from batch with no data;",
+        "CREATE TEMP TABLE snapshot AS\nWITH batch AS (\n    SELECT 1 AS id\n)\nSELECT id\nFROM batch\nWITH NO DATA;",
+    );
+    let recursive = "create table snapshot as with recursive steps(n) as (select 1 union all select n + 1 from steps where n < 3) select n from steps;";
+    let output = semblock::format_sql(recursive, &Default::default())
+        .unwrap()
+        .output;
+    assert!(
+        output.starts_with("CREATE TABLE snapshot AS\nWITH RECURSIVE"),
+        "{output}"
+    );
+    assert_format(recursive, &output);
+}
+
+#[test]
 fn formats_materialized_view_storage_and_population_mode() {
     assert_format(
         "create materialized view if not exists public.item_counts (kind,total) using heap with (fillfactor=90) tablespace fast as select kind,count(*) as total from public.items group by kind with no data;",
@@ -135,7 +156,7 @@ fn neighboring_unowned_source_and_view_shapes_remain_unchanged() {
         "UPDATE items SET title = source.title FROM source_items source JOIN batches batch USING (batch_id) AS matched WHERE items.id = source.item_id;",
         "CREATE VIEW v AS WITH source AS (SELECT json_value(payload, '$.id') AS id FROM items) SELECT id FROM source;",
         "CREATE MATERIALIZED VIEW mv AS WITH source AS (SELECT json_value(payload, '$.id') AS id FROM items) SELECT id FROM source WITH DATA;",
-        "CREATE TABLE copy AS SELECT id FROM items;",
+        "CREATE TABLE copy (id) AS SELECT id FROM items;",
     ] {
         let formatted = format_sql_result(source, &FormatOptions::default());
         assert_eq!(formatted.output, source);
