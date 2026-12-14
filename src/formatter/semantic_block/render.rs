@@ -983,6 +983,9 @@ fn is_ddl_list_open(tokens: &[SqlToken<'_>], open: usize) -> bool {
     {
         return false;
     }
+    if tokens[open].role == TokenRole::GrammarKeyword {
+        return true;
+    }
     let statement_start = tokens[..open]
         .iter()
         .rposition(|token| token.kind == Token::Ascii59)

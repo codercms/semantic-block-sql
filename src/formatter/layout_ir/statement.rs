@@ -303,6 +303,7 @@ pub(super) fn bind_utility(
                 columns.len(),
             )?;
             let mut identifiers = vec![*name];
+            let mut grammar = vec![*publication, *table];
             for (target, columns) in targets.into_iter().zip(columns) {
                 let open = find_kind(
                     tokens,
@@ -323,6 +324,7 @@ pub(super) fn bind_utility(
                         && !matches!(tokens[index].kind, Token::Ascii46 | Token::Ascii42)
                 }));
                 if let Some(open) = open {
+                    grammar.push(open);
                     let close = structure
                         .matching_parenthesis(open)
                         .filter(|&close| close < target.end)
@@ -341,7 +343,7 @@ pub(super) fn bind_utility(
                     publication_columns.push((TokenRange::new(target.start, close + 1)?, items));
                 }
             }
-            (vec![*publication, *table], identifiers)
+            (grammar, identifiers)
         }
         UtilityStatementKind::CreateSequence(spec) => (
             super::migration_ddl::bind_sequence(

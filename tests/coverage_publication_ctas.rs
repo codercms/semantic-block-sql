@@ -4,11 +4,11 @@ mod support;
 fn publication_add_table_column_lists() {
     support::assert_sql(
         "alter publication feed add table demo.readings(id,\"Count\"), demo.units(id);",
-        "ALTER PUBLICATION feed ADD TABLE demo.readings(id, \"Count\"), demo.units(id);",
+        "ALTER PUBLICATION feed ADD TABLE demo.readings (id, \"Count\"), demo.units (id);",
     );
     support::assert_sql(
         "alter publication feed add table demo.readings(\n id, -- keep this note\n label\n);",
-        "ALTER PUBLICATION feed ADD TABLE\n    demo.readings(\n        id, -- keep this note\n        label\n    );",
+        "ALTER PUBLICATION feed ADD TABLE\n    demo.readings (\n        id, -- keep this note\n        label\n    );",
     );
 }
 

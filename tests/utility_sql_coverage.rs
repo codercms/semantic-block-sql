@@ -21,7 +21,7 @@ fn formats_plain_publication_table_changes() {
     );
     support::assert_sql(
         "alter publication telemetry add table lab.readings (id);",
-        "ALTER PUBLICATION telemetry ADD TABLE lab.readings(id);",
+        "ALTER PUBLICATION telemetry ADD TABLE lab.readings (id);",
     );
     for source in [
         "ALTER PUBLICATION telemetry SET TABLE lab.readings;",
